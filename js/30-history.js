@@ -143,6 +143,11 @@
 
                 const out = await doc.save({ updateMetadata: false });
                 const blob = new Blob([out], { type: 'application/pdf' });
+                // 「データを開く」で開いた PDF（編集用）なら、そこへ上書きする（11-28 利用者の要望）
+                if (await window.overwriteSave('pdf', blob)) {
+                    window.track('save_document', { method: 'editable_pdf', overwrite: 1 });
+                    return;
+                }
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.download = `${window.currentFileName}_編集用.pdf`;

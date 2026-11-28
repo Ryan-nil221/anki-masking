@@ -485,7 +485,7 @@
             reader.readAsDataURL(file);
         });
 
-        document.getElementById('btn-save-project-menu').addEventListener('click', () => {
+        document.getElementById('btn-save-project-menu').addEventListener('click', async () => {
             const saveSource = window.takeSource();   // 保存の処理が重いと印の時間切れになるので先に読む
             saveDropdownMenu.classList.remove('show');
             if (!currentBackground) {
@@ -501,6 +501,11 @@
                 const projectData = buildProjectData();
                 const jsonStr = JSON.stringify(projectData);
                 const blob = new Blob([jsonStr], { type: 'application/json' });
+                // 「データを開く」で開いたファイルなら、そこへ上書きする（11-28 利用者の要望）
+                if (await window.overwriteSave('amk', blob)) {
+                    window.track('save_document', { method: 'amk', source: saveSource, overwrite: 1 });
+                    return;
+                }
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 
@@ -587,10 +592,12 @@
 
                         if (embedded) {
                             await applyProjectData({ ...embedded, background: { type: 'pdf', dataURL } });
+                            window.adoptOpenHandle('pdf');   // このファイルに上書き保存できる（51-overwrite.js）
                         } else {
                             // 作業データが入っていないPDF＝ただのPDF。新規として開く
                             currentBackground = { type: 'pdf', dataURL };
                             await loadBackground(currentBackground);
+                            window.forgetOpenHandle();   // 元のPDFには上書きしない
                             alert('このPDFには作業データが入っていません。新しいPDFとして開きました。\n（続きから編集するには「PDF（編集用）」で保存したファイルを選んでください）');
                         }
                         await persistBackground();
@@ -622,6 +629,7 @@
 
                     let projectData = JSON.parse(event.target.result);
                     await applyProjectData(projectData);
+                    window.adoptOpenHandle('amk');   // このファイルに上書き保存できる（51-overwrite.js）
                 } catch (error) {
                     console.error(error);
                     alert("ファイルの読み込みに失敗しました。正しいデータを選択してください。");

@@ -394,6 +394,12 @@
             const isTyping = e.target.tagName.toLowerCase() === 'input' || e.target.tagName.toLowerCase() === 'textarea' || e.target.isContentEditable || e.target.classList.contains('text-content');
             const cmdOrCtrl = e.metaKey || e.ctrlKey;
 
+            // Ctrl+Shift+S = 名前を付けて保存（上書きできるファイルを開いている時だけ・51-overwrite.js）
+            if (cmdOrCtrl && e.shiftKey && e.key.toLowerCase() === 's' && window.canSaveAs && window.canSaveAs()) {
+                e.preventDefault();
+                document.getElementById('btn-save-as-menu').click();
+                return;
+            }
             // Ctrl+S = .amk保存（ブラウザのページ保存を抑止）
             if (cmdOrCtrl && e.key.toLowerCase() === 's') {
                 e.preventDefault();

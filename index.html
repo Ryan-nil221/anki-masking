@@ -188,6 +188,15 @@
                     </button>
                     <ul class="dropdown-menu" id="save-dropdown-menu">
                         <!-- 名前と説明は新規作成の確認の窓と揃える（10-16 Rayan様・試し） -->
+                        <!-- 開いているファイルの札と、上書き保存・名前を付けて保存のボタン（11-28 Rayan様・案C）。
+                             上書きできるファイルを開いている時だけ出す（51-overwrite.js）。それ以外は下の形の3つだけ -->
+                        <li class="save-file-row save-open-only" style="display:none"><span class="material-symbols-outlined">description</span><span class="menu-text"><span class="menu-name" id="save-open-name"></span><small>開いているファイル</small></span></li>
+                        <li class="save-btn-row save-open-only" style="display:none">
+                            <button type="button" class="save-act save-act-primary" id="btn-overwrite-save"><span class="material-symbols-outlined">save</span>上書き保存</button>
+                            <button type="button" class="save-act" id="btn-save-as-menu"><span class="material-symbols-outlined">save_as</span>名前を付けて保存</button>
+                        </li>
+                        <li class="menu-sep save-open-only" style="display:none"></li>
+                        <li class="save-head save-open-only" style="display:none">形を選んで保存</li>
                         <li id="btn-save-project-menu"><span class="material-symbols-outlined">data_object</span><span class="menu-text"><span class="menu-name">作業データ<span class="menu-rec">おすすめ</span></span><small>このサイトで続きから編集できます</small></span></li>
                         <li id="btn-save-editable-pdf-menu"><span class="material-symbols-outlined">picture_as_pdf</span><span class="menu-text"><span class="menu-name">PDF（編集用）</span><small>編集内容はこのサイトでのみ表示・編集できます</small></span></li>
                         <li id="btn-download-menu" title="今の画面のとおりに出します（暗記マーカーの「マーカーを外す」で外していれば、その状態で出ます）"><span class="material-symbols-outlined">image</span><span class="menu-text"><span class="menu-name">PDF／画像</span><small>マスクやテキストなども含めて、どのPDFアプリでも表示できます</small></span></li>
@@ -220,6 +229,7 @@
                         <li class="menu-sep"></li>
                         <li data-proxy="btn-save-project-menu"><span class="material-symbols-outlined">data_object</span><span class="menu-text"><span class="menu-name">作業データ<span class="menu-rec">おすすめ</span></span><small>このサイトで続きから編集できます</small></span></li>
                         <li data-proxy="btn-save-editable-pdf-menu"><span class="material-symbols-outlined">picture_as_pdf</span><span class="menu-text"><span class="menu-name">PDF（編集用）</span><small>編集内容はこのサイトでのみ表示・編集できます</small></span></li>
+                        <li data-proxy="btn-save-as-menu" class="save-as-proxy" style="display:none"><span class="material-symbols-outlined">save_as</span><span class="menu-text"><span class="menu-name">名前を付けて保存</span><small>開いているファイルとは別のファイルに保存します（Ctrl+Shift+S）</small></span></li>
                         <li data-proxy="btn-download-menu"><span class="material-symbols-outlined">image</span><span class="menu-text"><span class="menu-name">PDF／画像</span><small>マスクやテキストなども含めて、どのPDFアプリでも表示できます</small></span></li>
                         <li class="menu-sep"></li>
                         <li data-proxy="btn-feedback"><span class="material-symbols-outlined">chat_bubble</span> 問い合わせ</li>
@@ -665,6 +675,7 @@
     <script src="js/30-history.js"></script>
     <script src="js/40-elements.js"></script>
     <script src="js/50-pages.js"></script>
+    <script src="js/51-overwrite.js"></script>
     <script src="js/60-input.js"></script>
     <script src="js/70-export.js"></script>
     <script src="js/75-welcome.js"></script>

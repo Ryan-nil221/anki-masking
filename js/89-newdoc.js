@@ -143,8 +143,10 @@
                 const origClick = A.click, hadOwnDispatch = Object.prototype.hasOwnProperty.call(A, 'dispatchEvent'), origDispatch = A.dispatchEvent;
                 A.click = function () { if (this.download && this.href) { grab(this); return; } return origClick.apply(this, arguments); };
                 A.dispatchEvent = function (ev) { if (ev && ev.type === 'click' && this.download && this.href) { grab(this); return false; } return origDispatch.apply(this, arguments); };
+                // ここでは保存先を選び直してもらった後なので、開いたファイルへの上書きはしない（51-overwrite.js）
+                window.__saveToDownload = true;
                 try { await fn(); }
-                finally { A.click = origClick; if (hadOwnDispatch) A.dispatchEvent = origDispatch; else delete A.dispatchEvent; }
+                finally { window.__saveToDownload = false; A.click = origClick; if (hadOwnDispatch) A.dispatchEvent = origDispatch; else delete A.dispatchEvent; }
                 return got ? await got : null;
             };
 

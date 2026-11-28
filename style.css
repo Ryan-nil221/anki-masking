@@ -1632,3 +1632,29 @@
                 --sh-lg: 0 2px 8px rgba(0,0,0,0.5);
             }
         }
+
+        /* 上書き保存した時の知らせ（11-28）。画面の下の真ん中に少し出して消える */
+        #save-toast {
+            position: fixed; left: 50%; bottom: calc(110px + env(safe-area-inset-bottom, 0px)); z-index: 20000;
+            transform: translate(-50%, 8px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+            background: var(--c-accent); color: var(--c-on-accent, #fff); padding: 9px 16px; border-radius: 18px;
+            font: 600 13.5px 'IBM Plex Sans JP', 'IBM Plex Sans', sans-serif; box-shadow: 0 4px 14px rgba(20,30,60,.2);
+            max-width: calc(100vw - 32px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        #save-toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+        /* 保存メニューの上の段：開いているファイルの札と2つのボタン（11-28 Rayan様・案C） */
+        #save-dropdown-menu li.save-file-row { cursor: default; padding-bottom: 4px; }
+        #save-dropdown-menu li.save-file-row:hover, #save-dropdown-menu li.save-btn-row:hover, #save-dropdown-menu li.save-head:hover { background: none; color: inherit; }
+        #save-dropdown-menu li.save-btn-row { display: flex; gap: 8px; padding: 6px 12px 12px; cursor: default; }
+        #save-dropdown-menu li.save-btn-row[style*="none"] { display: none; }
+        .save-act {
+            flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; padding: 0 12px;
+            border-radius: 19px; border: 1px solid var(--c-accent); background: var(--c-surface); color: var(--c-accent);
+            font: 600 13.5px 'IBM Plex Sans JP', 'IBM Plex Sans', sans-serif; cursor: pointer; white-space: nowrap;
+        }
+        .save-act:hover { background: var(--c-surface-2); }
+        .save-act.save-act-primary { background: var(--c-accent); color: var(--c-on-accent); }
+        .save-act.save-act-primary:hover { filter: brightness(1.08); }
+        .save-act .material-symbols-outlined { font-size: 19px; }
+        #save-dropdown-menu li.save-head { padding: 6px 14px 2px; font-size: 11px; font-weight: 700; color: var(--c-text-muted); letter-spacing: .04em; cursor: default; }
