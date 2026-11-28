@@ -502,8 +502,9 @@
                 const jsonStr = JSON.stringify(projectData);
                 const blob = new Blob([jsonStr], { type: 'application/json' });
                 // 「データを開く」で開いたファイルなら、そこへ上書きする（11-28 利用者の要望）
-                if (await window.overwriteSave('amk', blob)) {
-                    window.track('save_document', { method: 'amk', source: saveSource, overwrite: 1 });
+                const ow = await window.overwriteSave('amk', blob);
+                if (ow) {
+                    if (ow !== 'cancel') window.track('save_document', { method: 'amk', source: saveSource, overwrite: ow === true ? 1 : 0 });
                     return;
                 }
                 const url = URL.createObjectURL(blob);

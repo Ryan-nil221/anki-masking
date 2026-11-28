@@ -76,12 +76,37 @@
     // 保存の操作（Ctrl+S もこのボタンを押す）を押した所で、まだ許可が無ければすぐ訊く。
     // 中身を作り終えてから訊くと、重い PDF では押した操作の扱いが切れて訊けず、ダウンロードになってしまう。
     if (supported) document.addEventListener('click', (e) => {
-        if (!needsPermission || !openHandle || !openHandle.handle.requestPermission) return;
-        const t = e.target && e.target.closest && e.target.closest('#btn-save-project-menu, #btn-save-editable-pdf-menu, #btn-overwrite-save, [data-proxy="btn-save-project-menu"], [data-proxy="btn-save-editable-pdf-menu"]');
+        // 代わりに押す項目（上の帯のメニュー）と上書き保存のボタンは、この2つを押し直すので、ここで1回だけ拾う
+        // （上書き保存のボタンは PDF の時に直に書き出すので、許可を訊くためにだけ拾う）
+        const t = e.target && e.target.closest && e.target.closest('#btn-save-project-menu, #btn-save-editable-pdf-menu, #btn-overwrite-save');
         if (!t) return;
+        if (!openHandle) { if (t.id !== 'btn-overwrite-save') startFirstSave(t); return; }
+        if (!needsPermission || permissionAsk || !openHandle.handle.requestPermission) return;
         try { permissionAsk = openHandle.handle.requestPermission({ mode: 'readwrite' }); }
         catch (err) { permissionAsk = null; }
     }, true);
+
+    // --- 新しく作った紙の初めての保存（11-28 Rayan様） ---
+    // 作業データか PDF（編集用）で初めて保存する時は、保存先と名前を選ぶ画面を出し、そこへ書いたファイルを
+    // そのまま上書きの相手にする（Word などと同じ）。開き直さなくても、次からは Ctrl+S で上書きになる。
+    // 画面は押した瞬間に出す（PDF は中身を作るのに時間が掛かり、作り終えてからでは押した操作の扱いが切れて出せない）。
+    let firstSave = null;   // { kind, pick: Promise<handle|null> }
+    function startFirstSave(t) {
+        if (window.__saveToDownload || typeof window.showSaveFilePicker !== 'function' || !currentBackground) return;
+        const kind = t.id === 'btn-save-editable-pdf-menu' ? 'pdf' : 'amk';
+        const base = window.currentFileName;
+        const type = kind === 'pdf'
+            ? { description: 'PDF（編集用）', accept: { 'application/pdf': ['.pdf'] } }
+            : { description: '作業データ', accept: { 'application/octet-stream': ['.amk'] } };
+        let pick;
+        try {
+            pick = window.showSaveFilePicker({ suggestedName: kind === 'pdf' ? `${base}_編集用.pdf` : `${base}.amk`, types: [type] })
+                .catch(err => { if (err && err.name !== 'AbortError') console.error(err); return err && err.name === 'AbortError' ? null : undefined; });
+        } catch (err) { console.error(err); return; }
+        firstSave = { kind, pick };
+        // 保存の本体が使わなかった時（紙が無い等）に残らないよう、しばらくしたら片付ける
+        setTimeout(() => { if (firstSave && firstSave.pick === pick) firstSave = null; }, 120000);
+    }
 
     // --- 名前を付けて保存（11-28 Rayan様） ---
     // 上書きできるファイルを開いている時だけ、保存メニューに出す。それ以外は保存のたびに新しいファイルになるので要らない。
@@ -131,6 +156,27 @@
     // 上書きできる時は書いて true を返す。できない時は false（呼んだ側がダウンロードで出す）
     window.overwriteSave = async (kind, blob) => {
         if (window.__saveToDownload) return false;
+        // 初めての保存で、保存先を選ぶ画面を出している時：選ばれたファイルへ書き、上書きの相手にする。
+        // やめられたら何も出さない（'cancel'）。画面が出せなかった時は今まで通りダウンロード
+        if (firstSave && firstSave.kind === kind && !openHandle) {
+            const fs = firstSave; firstSave = null;
+            const h = await fs.pick;
+            if (h === null) return 'cancel';
+            if (h) {
+                try {
+                    const w = await h.createWritable(); await w.write(blob); await w.close();
+                } catch (err) { console.error(err); return false; }
+                openHandle = { handle: h, kind };
+                needsPermission = false;
+                rememberHandle();
+                window.setCurrentFileName(h.name.replace(/\.[^.]+$/, '').replace(/_編集用$/, ''));
+                refreshSaveAs();
+                toast(`「${h.name}」に保存しました`);
+                return 'new';
+            }
+            return false;
+        }
+        firstSave = null;
         // 名前を付けて保存の途中なら、選んでもらった新しいファイルへ書き、以後はそれを上書きの相手にする
         const asNew = saveAsHandle && saveAsHandle.kind === kind ? saveAsHandle : null;
         if (!asNew && (!openHandle || openHandle.kind !== kind)) return false;
