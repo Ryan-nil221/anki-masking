@@ -368,6 +368,7 @@
         // タップでめくった暗記マーカーを全て元に戻す（モードや一括表示を切り替える時に呼ぶ）
         function clearRevealedMasks() {
             document.querySelectorAll('.mask.revealed').forEach(el => el.classList.remove('revealed'));
+            if (window.maskFlag) window.maskFlag.hide();
         }
         window.clearRevealedMasks = clearRevealedMasks;
 

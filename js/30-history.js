@@ -41,6 +41,8 @@
                     rotation: window.elRotation(el) || null,
                     // 結合した暗記マーカーの印（11-07 Rayan様）
                     group: el.dataset.group || null,
+                    // 間違えた所の印（12-06 利用者の要望・ラヤンさん）。黒塗りだけ
+                    marked: (el.classList.contains('mask') && el.dataset.marked === '1') ? true : undefined,
                     dataUrl: isImage ? el.querySelector('img').src : null
                 };
             });
@@ -357,6 +359,7 @@
                 
                 if (data.group) el.dataset.group = data.group;
                 if (data.rotation && window.canRotate(el)) window.setRotation(el, data.rotation);
+                if (data.marked) el.dataset.marked = '1';
                 // 写真は保存された重なり順を使わない（いつも一番下・09-11 Rayan様）
                 if (data.zIndex && data.type !== 'image') {
                     el.style.zIndex = data.zIndex;

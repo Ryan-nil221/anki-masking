@@ -134,6 +134,7 @@
             if (m && m.isConnected && moved <= TAP_SLOP && !window.isMasksHidden) {
                 // 結合したマーカーは仲間ごとめくる
                 window.toggleRevealGroup(m);
+                if (window.maskFlag) window.maskFlag.afterTapReveal(m);
             }
         });
 
@@ -146,6 +147,7 @@
                 if (e.pointerType !== 'mouse') {
                     focusTapMask = e.target.closest ? e.target.closest('.mask') : null;
                     focusTapStart = { x: e.clientX, y: e.clientY };
+                    if (focusTapMask && window.maskFlag) window.maskFlag.startLongPress(focusTapMask, e);
                     action = 'pan'; startX = e.clientX; startY = e.clientY;
                     startRect = { scrollLeft: workspaceContainer.scrollLeft, scrollTop: workspaceContainer.scrollTop };
                 }

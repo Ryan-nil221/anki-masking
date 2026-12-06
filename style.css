@@ -602,6 +602,37 @@
         /* タップでめくった状態。学習モード中だけ効く（編集中に勝手に透けない） */
         body.focus-mode #workspace-container .mask.revealed { opacity: 0 !important; }
 
+        /* 間違えた所の印（12-06 利用者の要望・ラヤンさん）：枠だけ黄色。枠は黒塗りの外側に描き、
+           めくった時も黒塗りの場所が分かるよう、めくって透けても枠だけは残す */
+        .mask[data-marked="1"]::after {
+            content: ''; position: absolute; inset: calc(-3px * var(--uz, 1)); pointer-events: none;
+            border: calc(3px * var(--uz, 1)) solid #facc15; border-radius: 4px;
+        }
+        body.focus-mode #workspace-container .mask.revealed[data-marked="1"],
+        body.focus-mode #workspace-container .mask.flag-hold[data-marked="1"] { opacity: 1 !important; background-color: transparent !important; }
+        body.focus-mode #workspace-container .mask.revealed[data-marked="1"] .fh-stroke,
+        body.focus-mode #workspace-container .mask.flag-hold[data-marked="1"] .fh-stroke { stroke: transparent !important; }
+        body.focus-mode #workspace-container .mask.flag-hold { opacity: 0; }
+        /* パソコンで乗せてめくった時も、印の付いた黒塗りは中身だけ透かして枠を残す */
+        @media (hover: hover) and (pointer: fine) {
+            body.focus-mode #workspace-container .mask[data-marked="1"]:not(.selected):hover,
+            body.focus-mode #workspace-container .mask[data-marked="1"].grp-hover:not(.selected) { opacity: 1 !important; background-color: transparent !important; }
+            body.focus-mode #workspace-container .mask[data-marked="1"]:not(.selected):hover .fh-stroke,
+            body.focus-mode #workspace-container .mask[data-marked="1"].grp-hover:not(.selected) .fh-stroke { stroke: transparent !important; }
+        }
+        /* 旗のボタン。学習モードでめくった時と、編集中に黒塗りを選んだ時に、上の辺の真ん中の少し上に出る。押すと印を付け外しする */
+        #mask-flag {
+            display: none; position: absolute; z-index: 60; transform-origin: 0 0;
+            transform: scale(var(--uz, 1)); width: 30px; height: 30px; padding: 0; border-radius: 50%;
+            border: 1px solid var(--c-border); background: var(--c-surface); color: var(--c-text-sub);
+            box-shadow: var(--sh-md); cursor: pointer; align-items: center; justify-content: center;
+        }
+        #mask-flag .material-symbols-outlined { font-size: 19px; }
+        /* 旗と黒塗りの間のすき間（12px）を、旗の見えない当たりでつなぐ。旗へ向かう途中で消えないように */
+        #mask-flag::after { content: ''; position: absolute; left: -6px; right: -6px; top: 100%; height: 14px; }
+        #mask-flag.on { background: #facc15; border-color: #eab308; color: #422006; }
+        #mask-flag.show { display: flex; }
+        @media (hover: none) { #mask-flag { width: 40px; height: 40px; } #mask-flag .material-symbols-outlined { font-size: 24px; } }
         div.mask-rect { background-color: black; }
         div.mask-rect.selected { background-color: rgba(0, 0, 0, 0.7); cursor: move; }
         
