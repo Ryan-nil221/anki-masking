@@ -11,6 +11,22 @@
             if (pts.length < 2) return;
             const m = touchMid(pts);
             if (m.d < 1) return;
+            // 選んでいる部品の上に指を置いた2本指は、拡大ではなく回す（12-06 Rayan様「スマホは2本指でぐいんと」）。
+            // 指の間の向きが変わった分だけ回す。1本目の指で動き始めていたら、その分は元へ戻す。
+            const sel = (selectedElements.length === 1 && window.canRotate(selectedElements[0])) ? selectedElements[0] : null;
+            if (sel && !document.body.classList.contains('focus-mode')
+                && pts.some(p => p.target && sel.contains(p.target))) {
+                if (action === 'move' && startRects.length) {
+                    startRects.forEach(item => { item.el.style.left = item.left + 'px'; item.el.style.top = item.top + 'px'; });
+                }
+                abortCurrentAction(true);
+                touchGestureActive = true;
+                touchGesture = { rotate: {
+                    el: sel, startDeg: window.elRotation(sel), moved: false,
+                    startAngle: Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x)
+                } };
+                return;
+            }
             // 描きかけを畳んでからピンチへ。1本目の指で描き始めた線は残さない（10-27 Rayan様。
             // ペンのまま2本指で送ると、1本目の指が触れた所に点が残っていた）
             abortCurrentAction(true);
@@ -36,14 +52,15 @@
             if (e.pointerType !== 'touch') return;
             if (!e.target.closest || !e.target.closest('#workspace-container')) return;
             pruneStaleTouches();
-            activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY, t: Date.now() });
+            activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY, t: Date.now(), target: e.target });
             if (activeTouches.size === 2) beginPinch();
         }, true);
 
         document.addEventListener('pointermove', function (e) {
             if (e.pointerType !== 'touch') return;
             if (!activeTouches.has(e.pointerId)) return;
-            activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY, t: Date.now() });
+            const prevTouch = activeTouches.get(e.pointerId);
+            activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY, t: Date.now(), target: prevTouch && prevTouch.target });
             if (!touchGesture || activeTouches.size < 2) return;
             // 指は1本ずつ知らせが来る。来るたびに動かすと、片方だけ進んだ途中の間隔で
             // 拡大率が上下に揺れ、2本指で縦に送るとガクガクしていた（10-27 Rayan様）。
@@ -59,6 +76,18 @@
             if (!g) return;
             g.frame = 0;
             if (activeTouches.size < 2) return;
+            if (g.rotate) {
+                const pts = [...activeTouches.values()];
+                const rot = g.rotate;
+                let deg = rot.startDeg + (Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) - rot.startAngle) * 180 / Math.PI;
+                // 真っすぐ（0・90・180・270°）の近くでは吸い付かせる（マウスで回す時と同じ）
+                const near = Math.round(deg / 90) * 90;
+                if (Math.abs(deg - near) < 4) deg = near;
+                window.setRotation(rot.el, deg);
+                rot.moved = true;
+                if (window.updateMultiSelBox) window.updateMultiSelBox();
+                return;
+            }
             const m = touchMid([...activeTouches.values()]);
             const r = workspaceContainer.getBoundingClientRect();
             const midX = m.x - r.left, midY = m.y - r.top;
@@ -84,7 +113,12 @@
             if (e.pointerType !== 'touch') return;
             if (!activeTouches.has(e.pointerId)) return;
             activeTouches.delete(e.pointerId);
-            if (activeTouches.size < 2) touchGesture = null;
+            if (activeTouches.size < 2) {
+                // 2本指で回し終えたら、元に戻せるよう履歴に積む
+                if (touchGesture && touchGesture.rotate && touchGesture.rotate.moved
+                    && window.elRotation(touchGesture.rotate.el) !== touchGesture.rotate.startDeg) window.saveState();
+                touchGesture = null;
+            }
             if (activeTouches.size === 0) touchGestureActive = false;
         }
         document.addEventListener('pointerup', endTouch, true);
@@ -225,6 +259,23 @@
                 e.preventDefault(); e.stopPropagation(); return;
             }
 
+            // 回すつまみ（11-30 Rayan様）：部品の真ん中を軸に、押した所からの角度の差だけ回す
+            if (canPickExisting && e.target.classList.contains('rotate-handle')) {
+                const targetElement = e.target.parentElement;
+                if (selectedElements.length !== 1 || selectedElements[0] !== targetElement) {
+                    window.deselectCurrent();
+                    targetElement.classList.add('selected');
+                    selectedElements = [targetElement];
+                }
+                window.bringToFront(targetElement);
+                const r = targetElement.getBoundingClientRect();
+                const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+                rotateDrag = { el: targetElement, cx, cy, startAngle: Math.atan2(e.clientY - cy, e.clientX - cx), startDeg: window.elRotation(targetElement), moved: false };
+                action = 'rotate';
+                targetElement.classList.add('rotating');
+                e.preventDefault(); e.stopPropagation(); return;
+            }
+
             if (canPickExisting && e.target.classList.contains('resize-handle')) {
                 action = 'resize';
                 const targetElement = e.target.parentElement;
@@ -244,7 +295,9 @@
                 startRect = {
                     left: parseFloat(targetElement.style.left), top: parseFloat(targetElement.style.top),
                     width: isNaN(startW) ? targetElement.offsetWidth : startW,
-                    height: isNaN(startH) ? targetElement.offsetHeight : startH
+                    height: isNaN(startH) ? targetElement.offsetHeight : startH,
+                    rot: window.elRotation(targetElement),
+                    boxH: targetElement.offsetHeight
                 };
                 
                 // 【追加】直線の場合、対角の座標を固定点として記憶する
@@ -683,6 +736,18 @@
                 });
                 if (strokesDrag) applyStrokesDrag(strokesDrag, dx, dy);
                 if (window.updateMultiSelBox) window.updateMultiSelBox();
+            } else if (action === 'rotate' && rotateDrag) {
+                const { el, cx, cy, startAngle, startDeg } = rotateDrag;
+                let deg = startDeg + (Math.atan2(e.clientY - cy, e.clientX - cx) - startAngle) * 180 / Math.PI;
+                if (e.shiftKey) deg = Math.round(deg / 15) * 15;
+                else {
+                    // 真っすぐ（0・90・180・270°）の近くでは吸い付かせる。戻したい時にぴったり戻せるように
+                    const near = Math.round(deg / 90) * 90;
+                    if (Math.abs(deg - near) < 3) deg = near;
+                }
+                window.setRotation(el, deg);
+                rotateDrag.moved = true;
+                if (window.updateMultiSelBox) window.updateMultiSelBox();
             } else if (action === 'resize' && selectedElements.length > 0) {
                 const target = selectedElements[0];
                 
@@ -737,8 +802,14 @@
                     // テキストは高さを触らない。幅だけ決めて、行数は中身に任せる
                     // （高さを固定すると、文字を足した時に箱からはみ出す）。
                     const isTextBox = target.classList.contains('text-wrapper');
+                    if (startRect.rot) {
+                        // 回した部品（11-30）：指の動きを部品の向きに直して大きさを決め、
+                        // 掴んだのと反対の角（辺）が画面の上で動かないように位置を合わせる
+                        resizeRotated(target, startRect, currentHandle, dx, dy, e.shiftKey || isImageCorner, isTextBox);
+                    } else {
                     if (newWidth > 4) { target.style.width = newWidth + 'px'; target.style.left = newLeft + 'px'; }
                     if (!isTextBox && newHeight > 4) { target.style.height = newHeight + 'px'; target.style.top = newTop + 'px'; }
+                    }
                 }
             }
         });
@@ -854,11 +925,18 @@
                     // 押していなければ、まず今の選択を消してから選び直す。
                     const additive = e.ctrlKey || e.metaKey;
                     if (!additive) window.deselectCurrent();
+                    const wsRectSel = workspace.getBoundingClientRect();
                     document.querySelectorAll('.canvas-element').forEach(el => {
-                        const elLeft = parseFloat(el.style.left);
-                        const elTop = parseFloat(el.style.top);
-                        const elRight = elLeft + (parseFloat(el.style.width) || el.offsetWidth);
-                        const elBottom = elTop + (parseFloat(el.style.height) || el.offsetHeight);
+                        let elLeft = parseFloat(el.style.left);
+                        let elTop = parseFloat(el.style.top);
+                        let elRight = elLeft + (parseFloat(el.style.width) || el.offsetWidth);
+                        let elBottom = elTop + (parseFloat(el.style.height) || el.offsetHeight);
+                        if (window.elRotation(el)) {
+                            // 回した部品は、回った後の外側の四角で当てる
+                            const r = el.getBoundingClientRect(), z = zoomLevel || 1;
+                            elLeft = (r.left - wsRectSel.left) / z; elTop = (r.top - wsRectSel.top) / z;
+                            elRight = (r.right - wsRectSel.left) / z; elBottom = (r.bottom - wsRectSel.top) / z;
+                        }
 
                         if (elLeft < boxRect.right && elRight > boxRect.left && elTop < boxRect.bottom && elBottom > boxRect.top) {
                             if (!el.classList.contains('selected')) {
@@ -953,6 +1031,12 @@
                     stateChanged = true;
                 }
                 tempMaskSvg = null; tempMaskPath = null;
+            } else if (action === 'rotate') {
+                if (rotateDrag) {
+                    rotateDrag.el.classList.remove('rotating');
+                    if (rotateDrag.moved && window.elRotation(rotateDrag.el) !== rotateDrag.startDeg) stateChanged = true;
+                }
+                rotateDrag = null;
             } else if (action === 'scale_freehand') {
                 freehandScale = null;
                 stateChanged = true;
@@ -1037,3 +1121,37 @@
         const TEXT_FONT_STACK = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
         // line-height:normal の実測値（px）。端末・フォントで 1.15〜1.5 と変わるので実測してキャッシュ。
         const __lhCache = new Map();
+
+        // 回した部品の大きさ変更（11-30）。left/top/width/height は回す前の箱で持つので、
+        // 指の動き（紙の上の向き）を部品の向きに直してから幅・高さを決め、
+        // 掴んだのと反対の角（辺のつまみなら反対の辺の真ん中）が画面の上で同じ所に残るように left/top を決める。
+        function resizeRotated(target, sr, handle, dx, dy, keepRatio, isTextBox) {
+            const t = sr.rot * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
+            const ldx = dx * c + dy * s, ldy = -dx * s + dy * c;
+            const h0 = isTextBox ? sr.boxH : sr.height;
+            let w = sr.width, h = h0;
+            if (handle.includes('e')) w += ldx;
+            if (handle.includes('w')) w -= ldx;
+            if (handle.includes('s')) h += ldy;
+            if (handle.includes('n')) h -= ldy;
+            if (keepRatio && sr.width > 0 && h0 > 0) {
+                const ratio = sr.width / h0;
+                if (Math.abs(w - sr.width) >= Math.abs(h - h0)) h = w / ratio; else w = h * ratio;
+            }
+            if (isTextBox) h = h0;
+            w = Math.max(w, 5); h = Math.max(h, 5);
+            // 動かない点（箱の左上からの位置）
+            const ax = (bw) => handle.includes('e') ? 0 : handle.includes('w') ? bw : bw / 2;
+            const ay = (bh) => handle.includes('s') ? 0 : handle.includes('n') ? bh : bh / 2;
+            const world = (left, top, bw, bh, px, py) => {
+                const ox = px - bw / 2, oy = py - bh / 2;
+                return { x: left + bw / 2 + ox * c - oy * s, y: top + bh / 2 + ox * s + oy * c };
+            };
+            const A = world(sr.left, sr.top, sr.width, h0, ax(sr.width), ay(h0));
+            const ox = ax(w) - w / 2, oy = ay(h) - h / 2;
+            const cx = A.x - (ox * c - oy * s), cy = A.y - (ox * s + oy * c);
+            target.style.width = w + 'px';
+            target.style.left = (cx - w / 2) + 'px';
+            target.style.top = (cy - h / 2) + 'px';
+            if (!isTextBox) target.style.height = h + 'px';
+        }

@@ -219,6 +219,7 @@
         let movePressTarget = null;
         // 手書き線の端をドラッグして拡大・縮小するときの情報
         let freehandScale = null;
+        let rotateDrag = null;   // 回すつまみを掴んでいる間（60-input.js）
         let strokeScale = null;
 
         // マスキング矩形をワンクリックで置いたときの既定サイズ（ワークスペース座標＝ズーム非依存）

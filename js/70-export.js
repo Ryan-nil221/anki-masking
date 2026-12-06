@@ -44,6 +44,13 @@
 
             ctx.save();
             ctx.translate(left, top);
+            // 回した部品（11-30）は、箱の真ん中を軸に回してから同じように描く（画面の rotate と同じ）
+            const rotDeg = parseFloat(data.rotation) || 0;
+            if (rotDeg) {
+                ctx.translate(width / 2, height / 2);
+                ctx.rotate(rotDeg * Math.PI / 180);
+                ctx.translate(-width / 2, -height / 2);
+            }
 
             if (data.type === 'mask') {
                 ctx.fillStyle = data.color || 'black';
@@ -535,8 +542,13 @@
                     const top = parseFloat(data.top || 0);
                     let w = parseFloat(data.width); if (isNaN(w)) w = parseFloat(data.boxWidth) || 300;
                     let h = parseFloat(data.height); if (isNaN(h)) h = parseFloat(data.boxHeight) || 100;
-                    if (!yHit(top, h)) continue;
+                    // 回した部品（11-30）は、回った後の外側の四角でページに掛かるかを見る
+                    const rotDeg = parseFloat(data.rotation) || 0;
+                    const rr = rotDeg * Math.PI / 180, rc = Math.cos(rr), rs = Math.sin(rr);
+                    const hitH = rotDeg ? Math.abs(w * rs) + Math.abs(h * rc) : h;
+                    if (!yHit(top + h / 2 - hitH / 2, hitH)) continue;
                     const ox = left, oy = top - pageTop; // E空間の要素原点
+                    const bodyStart = body.length;
 
                     if (data.type === 'mask') {
                         const c = parseCssColor(data.color, 'black');
@@ -583,9 +595,16 @@
                         tcv.height = Math.max(1, Math.round(h * ST));
                         const tctx = tcv.getContext('2d');
                         tctx.scale(ST, ST);
-                        await drawDOMElementToCanvas(tctx, { ...data, left: 0, top: 0 });
+                        await drawDOMElementToCanvas(tctx, { ...data, left: 0, top: 0, rotation: null });
                         const img = await embedCanvas(tcv);
                         body.push(...imageOps(outPage, img, ox, oy, w, h));
+                    }
+                    // 回した部品は、描いた命令をまとめて箱の真ん中を軸に回す（E空間は y が下向きなので画面の rotate と同じ向き）
+                    if (rotDeg && body.length > bodyStart) {
+                        const cx = ox + w / 2, cy = oy + h / 2;
+                        body.splice(bodyStart, 0, L.pushGraphicsState(),
+                            L.concatTransformationMatrix(rc, rs, -rs, rc, cx - cx * rc + cy * rs, cy - cx * rs - cy * rc));
+                        body.push(L.popGraphicsState());
                     }
                 }
 

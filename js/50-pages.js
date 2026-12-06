@@ -540,6 +540,7 @@
                     else el = window.createTextElement(data.left, data.top, data.width, data.height, data.content, data.fontSize, data.color, data.textAlign, data.writingMode, data.letterSpacing, data.lineSpacing); 
                     
                     if (data.group) el.dataset.group = data.group;
+                    if (data.rotation && window.canRotate(el)) window.setRotation(el, data.rotation);
                 // 写真は保存された重なり順を使わない（いつも一番下・09-11 Rayan様）
                     if (data.zIndex && data.type !== 'image') {
                         el.style.zIndex = data.zIndex;

@@ -154,6 +154,35 @@
             element.appendChild(edge);
         }
 
+        // --- 回転（11-30 利用者の要望・Rayan様） ---
+        // 角度は data-rotation（度）に持ち、見た目は style.transform の rotate で回す（中心で回る）。
+        // left/top/width/height は回す前の箱のまま。暗記でめくる当たりは DOM が回るのでそのまま合う。
+        // 直線（端を動かせば向きが変わる）と手書き（端のつまみで回せる）は対象にしない。
+        window.canRotate = function(el) {
+            if (!el || !el.classList) return false;
+            if (el.classList.contains('mask-freehand-wrapper') || el.classList.contains('highlight-freehand-wrapper')) return false;
+            if (el.classList.contains('shape-element') && el.dataset.shapeType === 'line') return false;
+            return true;
+        };
+        window.elRotation = function(el) { return parseFloat(el && el.dataset && el.dataset.rotation) || 0; };
+        window.setRotation = function(el, deg) {
+            deg = ((parseFloat(deg) || 0) % 360 + 540) % 360 - 180;   // -180〜180 に収める
+            if (Math.abs(deg) < 0.05) deg = 0;
+            if (deg) { el.dataset.rotation = String(Math.round(deg * 100) / 100); el.style.transform = `rotate(${deg}deg)`; }
+            else { delete el.dataset.rotation; el.style.transform = ''; }
+        };
+        function addRotateHandle(element) {
+            if (!window.canRotate(element) || element.querySelector(':scope > .rotate-handle')) return;
+            // 四隅のつまみのすぐ外に、見えない「回す所」を置く（12-06 Rayan様。Figma と同じ作り）。
+            // 乗せるとカーソルが回す形に変わる。指では使わず、2本指でひねって回す（60-input.js）。
+            ['nw', 'ne', 'sw', 'se'].forEach(pos => {
+                const h = document.createElement('div');
+                h.className = 'rotate-handle rotate-' + pos;
+                h.title = '回転（Shift で 15° ずつ）';
+                element.appendChild(h);
+            });
+        }
+
         // 【改修】直線(Line)用の専用2点ハンドル（p1, p2）を動的追加
         function addResizeHandles(element) {
             if (element.classList.contains('shape-element') && element.dataset.shapeType === 'line') {
@@ -174,6 +203,7 @@
                     handle.dataset.pos = pos;
                     element.appendChild(handle);
                 });
+                addRotateHandle(element);
             }
         }
 
@@ -183,6 +213,12 @@
         // 「文字の左下」＝入力開始位置（1行目）のキャレット下端を ws 座標で測る。
         // 空箱は矩形が取れないので、一時的に文字を差し込んで1行目の矩形を測って戻す。
         function measureTextBottomLeftWs(el) {
+            // 回したテキストは、回す前の箱で測る（left/top は回す前の値なので、それに合わせる）
+            const rot = el.style.transform;
+            if (rot) el.style.transform = '';
+            try { return measureTextBottomLeftWsRaw(el); } finally { if (rot) el.style.transform = rot; }
+        }
+        function measureTextBottomLeftWsRaw(el) {
             const tc = el.querySelector('.text-content');
             const wsRect = workspace.getBoundingClientRect();
             const z = zoomLevel || 1;
@@ -204,6 +240,12 @@
         // 「文字の左上」＝1行目の上端。文字を大きくしても、ここを動かさない（09-08 Rayan様）。
         // 上端が動くと、箱の上に浮かべている道具の帯まで一緒にずれて、矢印が押しにくかった。
         function measureTextTopLeftWs(el) {
+            // 回したテキストは、回す前の箱で測る（left/top は回す前の値なので、それに合わせる）
+            const rot = el.style.transform;
+            if (rot) el.style.transform = '';
+            try { return measureTextTopLeftWsRaw(el); } finally { if (rot) el.style.transform = rot; }
+        }
+        function measureTextTopLeftWsRaw(el) {
             const tc = el.querySelector('.text-content');
             const wsRect = workspace.getBoundingClientRect();
             const z = zoomLevel || 1;
