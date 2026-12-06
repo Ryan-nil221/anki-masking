@@ -63,11 +63,7 @@
 
     // パソコン：めくる（乗せる）と旗が出る。旗へ移る間は少し待ち、旗の上にいる間はめくったままにする
     // 指のタップでもブラウザは mouseover を出すので、マウスの時だけ拾う（指は下の afterTapReveal）
-    workspace.addEventListener('pointerover', (e) => {
-        if (e.pointerType !== 'mouse' || !inFocus() || window.isMasksHidden) return;
-        const m = e.target.closest && e.target.closest('.mask');
-        if (m) show(m);
-    });
+    // 学習モードでは旗を出さず、付け外しは右クリックと長押しだけ（12-06 ラヤンさん）
     workspace.addEventListener('pointerout', (e) => {
         if (e.pointerType !== 'mouse' || !inFocus() || !current) return;
         const to = e.relatedTarget;
@@ -94,7 +90,7 @@
         if (!m) return;
         e.preventDefault();
         toggleMark(m);
-        if (inFocus() || (typeof selectedElements !== 'undefined' && selectedElements.includes(m))) show(m);
+        if (!inFocus() && typeof selectedElements !== 'undefined' && selectedElements.includes(m)) show(m);
     });
 
     // 指：長押し（0.5秒・ほとんど動かさない）で付け外し。長押しの後は、離してもめくらない
@@ -108,7 +104,6 @@
                 // 60-input.js の「離したらめくる」を止める
                 if (typeof focusTapMask !== 'undefined') { focusTapMask = null; focusTapStart = null; }
                 if (navigator.vibrate) try { navigator.vibrate(15); } catch (_) {}
-                show(lp.m);
                 lp = null;
             }, 500) };
     }
@@ -121,6 +116,7 @@
 
     // 指：タップでめくったら旗を出し、伏せ直したらしまう
     function afterTapReveal(m) {
+        if (inFocus()) return;   // 学習モードでは旗を出さない（12-06 ラヤンさん）
         if (m.classList.contains('revealed')) show(m);
         else if (current && window.groupOf(current).includes(m)) hide();
     }

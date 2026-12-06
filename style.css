@@ -602,24 +602,13 @@
         /* タップでめくった状態。学習モード中だけ効く（編集中に勝手に透けない） */
         body.focus-mode #workspace-container .mask.revealed { opacity: 0 !important; }
 
-        /* 間違えた所の印（12-06 利用者の要望・ラヤンさん）：枠だけ黄色。枠は黒塗りの外側に描き、
-           めくった時も黒塗りの場所が分かるよう、めくって透けても枠だけは残す */
+        /* 間違えた所の印（12-06 利用者の要望・ラヤンさん）：枠だけ黄色。枠は黒塗りの外側に描く。
+           めくる時は黒塗りと一緒にフェードして枠も消える（12-06 ラヤンさん「フェードしない」「黄色枠も消えてほしい」） */
         .mask[data-marked="1"]::after {
             content: ''; position: absolute; inset: calc(-3px * var(--uz, 1)); pointer-events: none;
             border: calc(3px * var(--uz, 1)) solid #facc15; border-radius: 4px;
         }
-        body.focus-mode #workspace-container .mask.revealed[data-marked="1"],
-        body.focus-mode #workspace-container .mask.flag-hold[data-marked="1"] { opacity: 1 !important; background-color: transparent !important; }
-        body.focus-mode #workspace-container .mask.revealed[data-marked="1"] .fh-stroke,
-        body.focus-mode #workspace-container .mask.flag-hold[data-marked="1"] .fh-stroke { stroke: transparent !important; }
         body.focus-mode #workspace-container .mask.flag-hold { opacity: 0; }
-        /* パソコンで乗せてめくった時も、印の付いた黒塗りは中身だけ透かして枠を残す */
-        @media (hover: hover) and (pointer: fine) {
-            body.focus-mode #workspace-container .mask[data-marked="1"]:not(.selected):hover,
-            body.focus-mode #workspace-container .mask[data-marked="1"].grp-hover:not(.selected) { opacity: 1 !important; background-color: transparent !important; }
-            body.focus-mode #workspace-container .mask[data-marked="1"]:not(.selected):hover .fh-stroke,
-            body.focus-mode #workspace-container .mask[data-marked="1"].grp-hover:not(.selected) .fh-stroke { stroke: transparent !important; }
-        }
         /* 旗のボタン。学習モードでめくった時と、編集中に黒塗りを選んだ時に、上の辺の真ん中の少し上に出る。押すと印を付け外しする */
         #mask-flag {
             display: none; position: absolute; z-index: 60; transform-origin: 0 0;
