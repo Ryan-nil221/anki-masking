@@ -78,8 +78,9 @@
         clearTimeout(hideTimer);
         hideTimer = setTimeout(() => { if (!flag.matches(':hover')) hide(); }, 40);
     });
-    flag.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'mouse') return; clearTimeout(hideTimer); setHold(current, true); });
-    flag.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'mouse') return; hideTimer = setTimeout(() => { if (!current || !current.matches(':hover')) hide(); }, 40); });
+    // 乗せて出し、離して消すのは学習モードだけ。編集中は選んでいる間ずっと出しておく（12-06 ラヤンさん「旗から上へ外すと消える」）
+    flag.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'mouse' || !inFocus()) return; clearTimeout(hideTimer); setHold(current, true); });
+    flag.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'mouse' || !inFocus()) return; hideTimer = setTimeout(() => { if (!current || !current.matches(':hover')) hide(); }, 40); });
 
     flag.addEventListener('pointerdown', (e) => { e.stopPropagation(); });
     flag.addEventListener('click', (e) => {
