@@ -175,13 +175,14 @@
     }
 
     let busy = false;
-    async function saveBlob(blob) {
+    // mode：'overwrite' は今の紙のドライブのファイルへ上書き、'new' は name で新しく保存
+    async function saveBlob(blob, { mode, name } = {}) {
         if (busy) return 'cancel';
         busy = true;
         const loading = document.getElementById('loading-overlay');
         try {
             if (loading) { setLoadingDetail('Google ドライブに保存中...'); loading.style.display = 'flex'; }
-            let target = link;
+            let target = mode === 'new' ? null : link;
             if (target) {
                 // 別の端末で、開いた後に保存されていたら、上書きしてよいか訊く
                 let m = null;
@@ -199,17 +200,15 @@
                 saved = await upload(blob, { id: target.id });
             } else {
                 const parent = await folderId();
-                const name = `${window.currentFileName}.amk`;
+                name = `${(name || window.currentFileName).trim().replace(/\.amk$/i, '')}.amk`;
                 // 同じ名前のファイルがフォルダにあれば、上書きするか訊く（いいえなら別に作る）
                 const r = await api('drive/v3/files?' + new URLSearchParams({
                     q: `'${q(parent)}' in parents and name='${q(name)}' and trashed=false`, fields: 'files(id)', pageSize: '1',
                 }));
                 const same = ((await r.json()).files || [])[0];
-                if (same && confirm(`ドライブに同じ名前の「${name}」があります。上書きしますか？\n（「キャンセル」で、別のファイルとして保存します）`)) {
-                    saved = await upload(blob, { id: same.id });
-                } else {
-                    saved = await upload(blob, { name, parent });
-                }
+                if (same && !confirm(`ドライブに同じ名前の「${name}」があります。上書きしますか？`)) return 'cancel';
+                saved = await upload(blob, same ? { id: same.id } : { name, parent });
+                if (same) target = same;
             }
             setLink({ id: saved.id, name: saved.name, modifiedTime: saved.modifiedTime });
             if (window.forgetOpenHandle) window.forgetOpenHandle();   // 保存先はドライブになった。パソコンのファイルへは上書きしない
@@ -226,7 +225,7 @@
     // 押した時の印（Ctrl+S・保存のメニュー）で先にログインを始めておく（下の click の横取り）
     window.driveSaveIfLinked = async (blob) => {
         if (!link || window.__saveToDownload) return false;
-        try { return await saveBlob(blob); }
+        try { return await saveBlob(blob, { mode: 'overwrite' }); }
         catch (err) { explain(err); return 'cancel'; }
     };
     document.addEventListener('click', (e) => {
@@ -236,20 +235,25 @@
         if (!tokenValid()) requestToken().catch(() => {});   // 失敗は保存の側で拾う
     }, true);
 
-    // 保存メニューの「Google ドライブ」
+    // 保存メニューの「Google ドライブ」：名前を決めて保存する窓を出す（12-15 Rayan様「名前とか、上書きかとか決められん」）
     const saveItem = document.getElementById('btn-save-drive-menu');
-    if (saveItem) saveItem.addEventListener('click', async () => {
+    if (saveItem) saveItem.addEventListener('click', () => {
         const menu = document.getElementById('save-dropdown-menu');
         if (menu) menu.classList.remove('show');
         if (!currentBackground) { alert('まずは画像かPDFを新規作成で開いてください。'); return; }
-        const source = window.takeSource ? window.takeSource() : undefined;
+        openSave(window.takeSource ? window.takeSource() : undefined);
+    });
+    async function runSave(mode) {
+        const name = nameInput.value.trim();
+        if (mode === 'new' && !name) { nameInput.focus(); return; }
+        const source = saveSource;
+        close();
         try {
-            await requestToken();
             const blob = new Blob([JSON.stringify(buildProjectData())], { type: 'application/json' });
-            const r = await saveBlob(blob);
+            const r = await saveBlob(blob, { mode, name });
             if (r !== 'cancel') window.track('save_document', { method: 'amk', source, drive: 1, overwrite: r === 'overwrite' ? 1 : 0 });
         } catch (err) { explain(err); }
-    });
+    }
 
     // --- ドライブから開く（窓） ---------------------------------------------------------
     const overlay = document.createElement('div');
@@ -259,6 +263,16 @@
         '<div id="drive-card" role="dialog" aria-modal="true" aria-labelledby="drive-title">' +
           '<button class="btn btn-icon btn-ghost" id="drive-close" title="閉じる" aria-label="閉じる"><span class="material-symbols-outlined">close</span></button>' +
           '<h2 id="drive-title">Google ドライブ</h2>' +
+          '<div class="drive-step" data-step="save">' +
+            '<div class="drive-label">名前</div>' +
+            '<div class="drive-name-row"><input type="text" id="drive-name" autocomplete="off" spellcheck="false"><span>.amk</span></div>' +
+            '<p class="drive-save-to">保存先：<span id="drive-save-email"></span> のドライブの「' + FOLDER_NAME + '」フォルダ</p>' +
+            '<div class="drive-foot">' +
+              '<button type="button" class="btn" id="drive-cancel">キャンセル</button>' +
+              '<button type="button" class="btn" id="drive-save-new">新しく保存</button>' +
+              '<button type="button" class="btn btn-primary" id="drive-save-ow">上書き保存</button>' +
+            '</div>' +
+          '</div>' +
           '<p class="drive-lead">作業データを、ご自分の Google ドライブの「' + FOLDER_NAME + '」フォルダに保存できます。別の端末でも同じアカウントでログインすると、続きを開けます。</p>' +
           '<div class="drive-step" data-step="out">' +
             '<button type="button" class="drive-login" id="drive-login"><span class="drive-g" aria-hidden="true"></span>Google でログイン</button>' +
@@ -274,6 +288,12 @@
         '</div>';
     document.body.appendChild(overlay);
     const listEl = overlay.querySelector('#drive-list');
+    const nameInput = overlay.querySelector('#drive-name');
+    const btnNew = overlay.querySelector('#drive-save-new');
+    const btnOw = overlay.querySelector('#drive-save-ow');
+    const titleEl = overlay.querySelector('#drive-title');
+    const leadEl = overlay.querySelector('.drive-lead');
+    let saveSource;
     const emptyEl = overlay.querySelector('#drive-empty');
 
     const showStep = (step) => overlay.querySelectorAll('.drive-step').forEach(s => { s.style.display = s.dataset.step === step ? 'block' : 'none'; });
@@ -313,7 +333,38 @@
         }
     }
 
+    // 保存の窓。今の紙がドライブのファイルなら「上書き保存」と「新しく保存」、そうでなければ「保存」だけ
+    function openSave(source) {
+        saveSource = source;
+        titleEl.textContent = 'Google ドライブに保存';
+        leadEl.style.display = 'none';
+        showStep('save');
+        overlay.querySelector('#drive-save-email').textContent = account && account.email ? account.email : '（ログインした Google アカウント）';
+        nameInput.value = link ? link.name.replace(/\.amk$/i, '') : window.currentFileName;
+        btnOw.style.display = link ? '' : 'none';
+        btnOw.textContent = link ? `「${link.name.replace(/\.amk$/i, '')}」に上書き保存` : '上書き保存';
+        btnNew.textContent = link ? '新しく保存' : '保存';
+        btnNew.classList.toggle('btn-primary', !link);
+        overlay.style.display = 'flex';
+        // 上書きの時は名前を変えないので、名前を触ったら新しく保存の方を目立たせる
+        if (link) btnOw.focus(); else { nameInput.focus(); nameInput.select(); }
+        // ログインがまだならここで始める（押した操作の中なので窓を出せる）。保存先のアカウントを見せる
+        const shown = account && account.email ? Promise.resolve() : null;
+        (tokenValid() ? Promise.resolve() : requestToken())
+            .then(() => shown || whoAmI())
+            .then(() => { if (account) overlay.querySelector('#drive-save-email').textContent = account.email; })
+            .catch(() => {});
+    }
+    btnNew.addEventListener('click', () => runSave('new'));
+    btnOw.addEventListener('click', () => runSave('overwrite'));
+    overlay.querySelector('#drive-cancel').addEventListener('click', () => close());
+    nameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); runSave(link && nameInput.value.trim() === link.name.replace(/\.amk$/i, '') ? 'overwrite' : 'new'); }
+    });
+
     function open() {
+        titleEl.textContent = 'Google ドライブ';
+        leadEl.style.display = '';
         overlay.style.display = 'flex';
         if (tokenValid()) { refresh(); return; }
         if (!account) { showStep('out'); return; }

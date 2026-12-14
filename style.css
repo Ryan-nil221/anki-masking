@@ -1729,6 +1729,16 @@
         #drive-list li.drive-wait:hover { background: none; }
         .drive-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .drive-time { flex: 0 0 auto; font-size: 12px; color: var(--c-text-muted); }
+        .drive-name-row { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; }
+        .drive-name-row span { color: var(--c-text-muted); font-size: 14px; }
+        #drive-name {
+            flex: 1; min-width: 0; box-sizing: border-box; padding: 9px 12px; font: inherit; font-size: 14.5px;
+            border-radius: var(--r-md); border: 1.5px solid var(--c-border); background: var(--c-surface); color: var(--c-text-strong);
+        }
+        #drive-name:focus { outline: none; border-color: var(--c-accent); }
+        .drive-save-to { margin: 0 0 18px; font-size: 12.5px; color: var(--c-text-muted); line-height: 1.6; word-break: break-all; }
+        .drive-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+        .drive-foot .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         #drive-empty { display: none; margin: 0; padding: 18px 12px; text-align: center; font-size: 13px; line-height: 1.7; color: var(--c-text-muted); border: 1.5px dashed var(--c-border); border-radius: var(--r-md); }
 
         /* 保存メニューの上の段：開いているファイルの札と2つのボタン（11-28 Rayan様・案C） */
