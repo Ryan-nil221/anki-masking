@@ -23,6 +23,7 @@
             };
             let cleanSig = null;     // 最後に保存した（または開いた）時の中身
             const markClean = () => { try { cleanSig = signature(); } catch (_) { cleanSig = null; } };
+            window.markDocClean = markClean;   // ドライブから開いた直後も「保存済み」（52-drive.js）
             const hasUnsavedWork = () => {
                 if (!currentBackground) return false;
                 try {

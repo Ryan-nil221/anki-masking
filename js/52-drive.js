@@ -1,0 +1,379 @@
+// ===== 52-drive.js : Google ドライブへの保存と、ドライブから開く（12-14 利用者の声・Rayan様） =====
+// 端末をまたいで同じ作業を開けるようにする。使う人自身の Google ドライブの「暗記マスキング」フォルダに
+// 作業データ（.amk）を置き、別の端末で同じアカウントでログインすると一覧から開ける。
+// このサイトのサーバーには何も預からない（ブラウザから直接ドライブへ読み書きする）。
+// 権限は drive.file だけ（このサイトが作ったファイルしか見えない・触れない）。
+// クライアントIDが無い間は、入口を出さない（出しても動かないため）。
+(() => {
+    const CLIENT_ID = window.__driveClientId || '';
+    const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+    const FOLDER_NAME = '暗記マスキング';
+    const LS_ACCOUNT = 'ankimasking.driveAccount';   // { email, name }：次からアカウントを選ばずに済むように
+    const LS_LINK = 'ankimasking.driveFile';         // { id, name, modifiedTime }：今の紙を保存する先のドライブのファイル
+    const SS_TOKEN = 'ankimasking.driveToken';       // { token, exp }：読み込み直しのたびにログインの窓を出さない
+
+    const entries = document.querySelectorAll('.drive-only');
+    if (!CLIENT_ID) { entries.forEach(el => el.remove()); return; }
+    entries.forEach(el => { el.style.display = ''; });
+
+    // Google のログインの部品。押した瞬間に窓を開くので、ページを開いた時に読んでおく
+    const gis = document.createElement('script');
+    gis.src = 'https://accounts.google.com/gsi/client';
+    gis.async = true;
+    document.head.appendChild(gis);
+
+    const readJSON = (store, key) => { try { return JSON.parse(store.getItem(key) || 'null'); } catch (_) { return null; } };
+    const writeJSON = (store, key, v) => { try { v ? store.setItem(key, JSON.stringify(v)) : store.removeItem(key); } catch (_) {} };
+
+    let account = readJSON(localStorage, LS_ACCOUNT);
+    let link = readJSON(localStorage, LS_LINK);
+    let tok = readJSON(sessionStorage, SS_TOKEN);
+    let pendingToken = null;
+
+    // --- ログイン ---------------------------------------------------------------
+    const tokenValid = () => tok && tok.exp - 60000 > Date.now();
+    // 押した操作の中で呼ぶこと（後から呼ぶと、ブラウザがログインの窓を止める）
+    function requestToken() {
+        if (tokenValid()) return Promise.resolve(tok.token);
+        if (pendingToken) return pendingToken;
+        const oauth = window.google && window.google.accounts && window.google.accounts.oauth2;
+        if (!oauth) return Promise.reject(Object.assign(new Error('Google のログインの部品が読めていません'), { code: 'gis' }));
+        pendingToken = new Promise((resolve, reject) => {
+            const client = oauth.initTokenClient({
+                client_id: CLIENT_ID,
+                scope: SCOPE,
+                prompt: '',
+                login_hint: account && account.email ? account.email : undefined,
+                callback: (r) => {
+                    if (r.error) { reject(Object.assign(new Error(r.error), { code: 'denied' })); return; }
+                    if (!oauth.hasGrantedAllScopes(r, SCOPE)) { reject(Object.assign(new Error('scope'), { code: 'scope' })); return; }
+                    tok = { token: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000 };
+                    writeJSON(sessionStorage, SS_TOKEN, tok);
+                    resolve(tok.token);
+                },
+                error_callback: (e) => reject(Object.assign(new Error((e && e.type) || 'popup'), { code: 'popup' })),
+            });
+            client.requestAccessToken();
+        }).finally(() => { pendingToken = null; });
+        return pendingToken;
+    }
+    function forgetToken() { tok = null; writeJSON(sessionStorage, SS_TOKEN, null); }
+
+    function explain(err) {
+        console.error(err);
+        const code = err && err.code;
+        if (code === 'popup' || code === 'denied') return;   // ログインの窓を閉じた。何も言わない
+        if (code === 'scope') { alert('Google ドライブへの保存を許可してください。\nログインの画面で「暗記マスキング」がドライブを使うことにチェックを入れてから、もう一度お試しください。'); return; }
+        if (code === 'gis') { alert('Google に繋がりませんでした。通信を確かめて、もう一度お試しください。'); return; }
+        if (code === 'gone') { alert('このファイルはドライブで見つかりませんでした（消されたか、ゴミ箱に入っています）。'); return; }
+        alert('Google ドライブとのやりとりに失敗しました。もう一度お試しください。');
+    }
+
+    // --- ドライブとのやりとり -------------------------------------------------------
+    async function api(url, opts = {}) {
+        const token = await requestToken();
+        const r = await fetch(url.startsWith('http') ? url : 'https://www.googleapis.com/' + url, {
+            ...opts,
+            headers: { Authorization: 'Bearer ' + token, ...(opts.headers || {}) },
+        });
+        if (r.status === 401) { forgetToken(); throw Object.assign(new Error('401'), { code: 'auth' }); }
+        if (r.status === 404) throw Object.assign(new Error('404'), { code: 'gone' });
+        if (!r.ok) throw new Error(`${r.status} ${await r.text().catch(() => '')}`);
+        return r;
+    }
+    const q = (s) => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+    async function whoAmI() {
+        const r = await api('drive/v3/about?fields=user(emailAddress,displayName)');
+        const u = (await r.json()).user || {};
+        account = { email: u.emailAddress || '', name: u.displayName || '' };
+        writeJSON(localStorage, LS_ACCOUNT, account);
+        return account;
+    }
+
+    async function folderId() {
+        const r = await api('drive/v3/files?' + new URLSearchParams({
+            q: `mimeType='application/vnd.google-apps.folder' and name='${q(FOLDER_NAME)}' and trashed=false`,
+            fields: 'files(id)', spaces: 'drive', pageSize: '1',
+        }));
+        const found = (await r.json()).files || [];
+        if (found.length) return found[0].id;
+        const c = await api('drive/v3/files?fields=id', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: FOLDER_NAME, mimeType: 'application/vnd.google-apps.folder' }),
+        });
+        return (await c.json()).id;
+    }
+
+    // このサイトが作った作業データの一覧（新しい順）。フォルダから動かされていても出す
+    async function listFiles() {
+        const r = await api('drive/v3/files?' + new URLSearchParams({
+            q: "trashed=false and mimeType!='application/vnd.google-apps.folder'",
+            fields: 'files(id,name,modifiedTime)', orderBy: 'modifiedTime desc', spaces: 'drive', pageSize: '200',
+        }));
+        return ((await r.json()).files || []).filter(f => /\.amk$/i.test(f.name));
+    }
+
+    async function meta(id) {
+        const r = await api(`drive/v3/files/${encodeURIComponent(id)}?fields=id,name,modifiedTime,trashed`);
+        const m = await r.json();
+        if (m.trashed) throw Object.assign(new Error('trashed'), { code: 'gone' });
+        return m;
+    }
+
+    // 中身が大きい（PDF を丸ごと含む）ので、分けて送れる形（resumable）で送る
+    async function upload(blob, { id, name, parent }) {
+        const params = 'uploadType=resumable&fields=id,name,modifiedTime';
+        const body = id ? {} : { name, parents: parent ? [parent] : undefined, mimeType: 'application/octet-stream' };
+        const start = await api(id
+            ? `upload/drive/v3/files/${encodeURIComponent(id)}?${params}`
+            : `upload/drive/v3/files?${params}`, {
+            method: id ? 'PATCH' : 'POST',
+            headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'application/octet-stream' },
+            body: JSON.stringify(body),
+        });
+        const where = start.headers.get('Location');
+        if (!where) throw new Error('送り先が返ってきませんでした');
+        const r = await fetch(where, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: blob });
+        if (!r.ok) throw new Error(`${r.status} ${await r.text().catch(() => '')}`);
+        return r.json();
+    }
+
+    // --- 今の紙とドライブのファイルの結び付き ---------------------------------------
+    function setLink(v) {
+        link = v;
+        writeJSON(localStorage, LS_LINK, v);
+        const sub = document.getElementById('drive-save-sub');
+        if (sub) sub.textContent = v ? `「${v.name}」に上書き保存します` : '別の端末でも、同じアカウントで続きを開けます';
+        const icon = document.querySelector('#current-file-name .material-symbols-outlined');
+        if (icon) icon.textContent = v ? 'cloud' : 'description';
+    }
+    setLink(link);
+    window.driveLinked = () => !!link;
+    // 別のファイルを開いた・新しく作った時は、ドライブのファイルとの結び付きを切る
+    ['imageInput', 'projectInput'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('change', () => { if (el.files && el.files.length) setLink(null); }, true);
+    });
+    window.forgetDriveLink = () => setLink(null);
+
+    // --- 保存 ---------------------------------------------------------------------
+    let toastEl = null, toastTimer = null;
+    function toast(msg) {
+        toastEl = toastEl || document.getElementById('save-toast');
+        if (!toastEl) {
+            toastEl = document.createElement('div');
+            toastEl.id = 'save-toast';
+            toastEl.setAttribute('role', 'status');
+            document.body.appendChild(toastEl);
+        }
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
+    }
+
+    let busy = false;
+    async function saveBlob(blob) {
+        if (busy) return 'cancel';
+        busy = true;
+        const loading = document.getElementById('loading-overlay');
+        try {
+            if (loading) { setLoadingDetail('Google ドライブに保存中...'); loading.style.display = 'flex'; }
+            let target = link;
+            if (target) {
+                // 別の端末で、開いた後に保存されていたら、上書きしてよいか訊く
+                let m = null;
+                try { m = await meta(target.id); }
+                catch (err) { if (err.code !== 'gone') throw err; }
+                if (!m) {
+                    if (!confirm(`「${target.name}」はドライブで見つかりませんでした（消されたか、ゴミ箱に入っています）。\n新しいファイルとして保存しますか？`)) return 'cancel';
+                    target = null;
+                } else if (target.modifiedTime && m.modifiedTime && m.modifiedTime > target.modifiedTime) {
+                    if (!confirm(`「${m.name}」は、開いた後に別の端末で保存されています。\nこの端末の内容で上書きしますか？`)) return 'cancel';
+                }
+            }
+            let saved;
+            if (target) {
+                saved = await upload(blob, { id: target.id });
+            } else {
+                const parent = await folderId();
+                const name = `${window.currentFileName}.amk`;
+                // 同じ名前のファイルがフォルダにあれば、上書きするか訊く（いいえなら別に作る）
+                const r = await api('drive/v3/files?' + new URLSearchParams({
+                    q: `'${q(parent)}' in parents and name='${q(name)}' and trashed=false`, fields: 'files(id)', pageSize: '1',
+                }));
+                const same = ((await r.json()).files || [])[0];
+                if (same && confirm(`ドライブに同じ名前の「${name}」があります。上書きしますか？\n（「キャンセル」で、別のファイルとして保存します）`)) {
+                    saved = await upload(blob, { id: same.id });
+                } else {
+                    saved = await upload(blob, { name, parent });
+                }
+            }
+            setLink({ id: saved.id, name: saved.name, modifiedTime: saved.modifiedTime });
+            if (window.forgetOpenHandle) window.forgetOpenHandle();   // 保存先はドライブになった。パソコンのファイルへは上書きしない
+            if (!account) whoAmI().catch(() => {});
+            toast(target ? `ドライブの「${saved.name}」に上書き保存しました` : `ドライブに「${saved.name}」を保存しました`);
+            return target ? 'overwrite' : 'new';
+        } finally {
+            busy = false;
+            if (loading) loading.style.display = 'none';
+        }
+    }
+
+    // 保存の本体（50-pages.js）から呼ぶ。ドライブのファイルを開いている時だけドライブへ保存する。
+    // 押した時の印（Ctrl+S・保存のメニュー）で先にログインを始めておく（下の click の横取り）
+    window.driveSaveIfLinked = async (blob) => {
+        if (!link || window.__saveToDownload) return false;
+        try { return await saveBlob(blob); }
+        catch (err) { explain(err); return 'cancel'; }
+    };
+    document.addEventListener('click', (e) => {
+        const t = e.target && e.target.closest && e.target.closest('#btn-save-project-menu, #btn-save-drive-menu');
+        if (!t) return;
+        if (t.id === 'btn-save-project-menu' && (!link || window.__saveToDownload)) return;
+        if (!tokenValid()) requestToken().catch(() => {});   // 失敗は保存の側で拾う
+    }, true);
+
+    // 保存メニューの「Google ドライブ」
+    const saveItem = document.getElementById('btn-save-drive-menu');
+    if (saveItem) saveItem.addEventListener('click', async () => {
+        const menu = document.getElementById('save-dropdown-menu');
+        if (menu) menu.classList.remove('show');
+        if (!currentBackground) { alert('まずは画像かPDFを新規作成で開いてください。'); return; }
+        const source = window.takeSource ? window.takeSource() : undefined;
+        try {
+            await requestToken();
+            const blob = new Blob([JSON.stringify(buildProjectData())], { type: 'application/json' });
+            const r = await saveBlob(blob);
+            if (r !== 'cancel') window.track('save_document', { method: 'amk', source, drive: 1, overwrite: r === 'overwrite' ? 1 : 0 });
+        } catch (err) { explain(err); }
+    });
+
+    // --- ドライブから開く（窓） ---------------------------------------------------------
+    const overlay = document.createElement('div');
+    overlay.id = 'drive-overlay';
+    overlay.className = 'overlay';
+    overlay.innerHTML =
+        '<div id="drive-card" role="dialog" aria-modal="true" aria-labelledby="drive-title">' +
+          '<button class="btn btn-icon btn-ghost" id="drive-close" title="閉じる" aria-label="閉じる"><span class="material-symbols-outlined">close</span></button>' +
+          '<h2 id="drive-title">Google ドライブ</h2>' +
+          '<p class="drive-lead">作業データを、ご自分の Google ドライブの「' + FOLDER_NAME + '」フォルダに保存できます。別の端末でも同じアカウントでログインすると、続きを開けます。</p>' +
+          '<div class="drive-step" data-step="out">' +
+            '<button type="button" class="drive-login" id="drive-login"><span class="drive-g" aria-hidden="true"></span>Google でログイン</button>' +
+          '</div>' +
+          '<div class="drive-step" data-step="in">' +
+            '<div class="drive-who"><span class="material-symbols-outlined">account_circle</span><span id="drive-email"></span>' +
+              '<button type="button" class="link-quiet" id="drive-logout">ログアウト</button></div>' +
+            '<div class="drive-label">保存したデータ</div>' +
+            '<ul id="drive-list"></ul>' +
+            '<p id="drive-empty">まだありません。保存メニューの「Google ドライブ」で保存すると、ここに出ます。</p>' +
+          '</div>' +
+          '<p class="drive-note">このサイトのサーバーには保存しません。このサイトが見られるのは、このサイトで保存したファイルだけです。<a href="/privacy/" target="_blank" rel="noopener">プライバシーポリシー</a></p>' +
+        '</div>';
+    document.body.appendChild(overlay);
+    const listEl = overlay.querySelector('#drive-list');
+    const emptyEl = overlay.querySelector('#drive-empty');
+
+    const showStep = (step) => overlay.querySelectorAll('.drive-step').forEach(s => { s.style.display = s.dataset.step === step ? 'block' : 'none'; });
+    const fmt = (iso) => {
+        const d = new Date(iso);
+        const now = new Date();
+        const hm = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+        if (d.toDateString() === now.toDateString()) return `今日 ${hm}`;
+        return (d.getFullYear() === now.getFullYear() ? '' : `${d.getFullYear()}/`) + `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
+    };
+
+    async function refresh() {
+        showStep('in');
+        overlay.querySelector('#drive-email').textContent = account && account.email ? account.email : '';
+        listEl.innerHTML = '<li class="drive-wait">読み込み中...</li>';
+        emptyEl.style.display = 'none';
+        try {
+            const [files] = await Promise.all([listFiles(), account && account.email ? null : whoAmI()]);
+            overlay.querySelector('#drive-email').textContent = account ? account.email : '';
+            listEl.innerHTML = '';
+            emptyEl.style.display = files.length ? 'none' : 'block';
+            files.forEach(f => {
+                const li = document.createElement('li');
+                li.dataset.id = f.id;
+                li.innerHTML = '<span class="material-symbols-outlined">data_object</span><span class="drive-name"></span><span class="drive-time"></span>';
+                li.querySelector('.drive-name').textContent = f.name.replace(/\.amk$/i, '');
+                li.querySelector('.drive-time').textContent = fmt(f.modifiedTime);
+                if (link && link.id === f.id) li.classList.add('is-current');
+                li.tabIndex = 0;
+                listEl.appendChild(li);
+            });
+        } catch (err) {
+            listEl.innerHTML = '';
+            if (err.code === 'auth' || err.code === 'popup' || err.code === 'denied' || err.code === 'scope') { showStep('out'); if (err.code === 'scope') explain(err); return; }
+            explain(err);
+            close();
+        }
+    }
+
+    function open() {
+        overlay.style.display = 'flex';
+        if (tokenValid()) { refresh(); return; }
+        if (!account) { showStep('out'); return; }
+        // 前にログインしたことがあれば、そのままログインを始める（押した操作の中なので窓を出せる）
+        showStep('in');
+        listEl.innerHTML = '<li class="drive-wait">ログイン中...</li>';
+        emptyEl.style.display = 'none';
+        requestToken().then(refresh, (err) => { showStep('out'); if (err.code === 'scope' || err.code === 'gis') explain(err); });
+    }
+    function close() { overlay.style.display = 'none'; }
+
+    const btn = document.getElementById('btn-drive');
+    if (btn) btn.addEventListener('click', open);
+    overlay.querySelector('#drive-close').addEventListener('click', close);
+    overlay.addEventListener('pointerdown', (e) => { if (e.target === overlay) close(); });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && overlay.style.display === 'flex') { e.stopPropagation(); close(); }
+    }, true);
+    overlay.querySelector('#drive-login').addEventListener('click', () => {
+        requestToken().then(refresh, explain);
+    });
+    overlay.querySelector('#drive-logout').addEventListener('click', () => {
+        const t = tok && tok.token;
+        forgetToken();
+        account = null; writeJSON(localStorage, LS_ACCOUNT, null);
+        setLink(null);
+        // このサイトへの許可も取り消す（共用のパソコンで、次の人が開けないように）
+        try { if (t && window.google) window.google.accounts.oauth2.revoke(t, () => {}); } catch (_) {}
+        showStep('out');
+    });
+
+    async function openFile(id) {
+        const loading = document.getElementById('loading-overlay');
+        close();
+        try {
+            if (loading) { setLoadingDetail('Google ドライブから読み込み中...'); loading.style.display = 'flex'; }
+            const m = await meta(id);
+            const text = await (await api(`drive/v3/files/${encodeURIComponent(id)}?alt=media`)).text();
+            const data = JSON.parse(text);
+            window.setCurrentFileName(m.name.replace(/\.amk$/i, ''));
+            await applyProjectData(data);
+            if (window.forgetOpenHandle) window.forgetOpenHandle();   // パソコンのファイルへは上書きしない
+            setLink({ id: m.id, name: m.name, modifiedTime: m.modifiedTime });
+            if (window.markDocClean) window.markDocClean();
+            await persistBackground();
+            scheduleAutosave();
+            window.track('open_document', { method: 'drive' });
+        } catch (err) {
+            if (err instanceof SyntaxError) alert('このファイルを読み込めませんでした。壊れている可能性があります。');
+            else explain(err);
+        } finally {
+            if (loading) loading.style.display = 'none';
+        }
+    }
+    listEl.addEventListener('click', (e) => {
+        const li = e.target.closest('li[data-id]');
+        if (li) openFile(li.dataset.id);
+    });
+    listEl.addEventListener('keydown', (e) => {
+        const li = e.target.closest('li[data-id]');
+        if (li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openFile(li.dataset.id); }
+    });
+})();

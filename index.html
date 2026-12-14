@@ -160,6 +160,10 @@
                     <span class="material-symbols-outlined">folder_open</span> データを開く
                 </label>
                 <input type="file" id="projectInput" accept=".amk,application/pdf,.pdf">
+                <!-- Google ドライブ（12-14 端末をまたいで開く・52-drive.js）。使える時だけ出す -->
+                <button class="btn btn-project drive-only" id="btn-drive" style="display:none" title="Google ドライブに保存した作業データを開きます">
+                    <span class="material-symbols-outlined">cloud</span> ドライブ
+                </button>
 
                 <div class="v-divider"></div>
                 <span id="current-file-name" title="編集中のファイル">
@@ -198,6 +202,7 @@
                         <li class="menu-sep save-open-only" style="display:none"></li>
                         <li class="save-head save-open-only" style="display:none">形を選んで保存</li>
                         <li id="btn-save-project-menu"><span class="material-symbols-outlined">data_object</span><span class="menu-text"><span class="menu-name">作業データ<span class="menu-rec">おすすめ</span></span><small>このサイトで続きから編集できます</small></span></li>
+                        <li id="btn-save-drive-menu" class="drive-only" style="display:none"><span class="material-symbols-outlined">cloud_upload</span><span class="menu-text"><span class="menu-name">Google ドライブ</span><small id="drive-save-sub">別の端末でも、同じアカウントで続きを開けます</small></span></li>
                         <li id="btn-save-editable-pdf-menu"><span class="material-symbols-outlined">picture_as_pdf</span><span class="menu-text"><span class="menu-name">PDF（編集用）</span><small>編集内容はこのサイトでのみ表示・編集できます</small></span></li>
                         <li id="btn-download-menu" title="今の画面のとおりに出します（暗記マーカーの「マーカーを外す」で外していれば、その状態で出ます）"><span class="material-symbols-outlined">image</span><span class="menu-text"><span class="menu-name">PDF／画像</span><small>マスクやテキストなども含めて、どのPDFアプリでも表示できます</small></span></li>
                     </ul>
@@ -223,11 +228,13 @@
                     <ul class="dropdown-menu" id="header-dropdown-menu">
                         <li data-proxy="imageInput"><span class="material-symbols-outlined">add</span> 新規作成</li>
                         <li data-proxy="projectInput"><span class="material-symbols-outlined">folder_open</span> データを開く</li>
+                        <li data-proxy="btn-drive" class="drive-only" style="display:none"><span class="material-symbols-outlined">cloud</span> Google ドライブ</li>
                         <li class="menu-sep"></li>
                         <li data-proxy="btn-undo"><span class="material-symbols-outlined">undo</span> 元に戻す</li>
                         <li data-proxy="btn-redo"><span class="material-symbols-outlined">redo</span> やり直し</li>
                         <li class="menu-sep"></li>
                         <li data-proxy="btn-save-project-menu"><span class="material-symbols-outlined">data_object</span><span class="menu-text"><span class="menu-name">作業データ<span class="menu-rec">おすすめ</span></span><small>このサイトで続きから編集できます</small></span></li>
+                        <li data-proxy="btn-save-drive-menu" class="drive-only" style="display:none"><span class="material-symbols-outlined">cloud_upload</span><span class="menu-text"><span class="menu-name">Google ドライブに保存</span><small>別の端末でも、同じアカウントで続きを開けます</small></span></li>
                         <li data-proxy="btn-save-editable-pdf-menu"><span class="material-symbols-outlined">picture_as_pdf</span><span class="menu-text"><span class="menu-name">PDF（編集用）</span><small>編集内容はこのサイトでのみ表示・編集できます</small></span></li>
                         <li data-proxy="btn-save-as-menu" class="save-as-proxy" style="display:none"><span class="material-symbols-outlined">save_as</span><span class="menu-text"><span class="menu-name">名前を付けて保存</span><small>開いているファイルとは別のファイルに保存します（Ctrl+Shift+S）</small></span></li>
                         <li data-proxy="btn-download-menu"><span class="material-symbols-outlined">image</span><span class="menu-text"><span class="menu-name">PDF／画像</span><small>マスクやテキストなども含めて、どのPDFアプリでも表示できます</small></span></li>
@@ -676,6 +683,9 @@
     <script src="js/40-elements.js"></script>
     <script src="js/50-pages.js"></script>
     <script src="js/51-overwrite.js"></script>
+    <!-- Google ドライブのログインの鍵（暗記マスキング用の Google アカウントの Google Cloud・12-15）。公開してよい値 -->
+    <script>window.__driveClientId = window.__driveClientId || '164391348526-6nipm3plcqodcefroek7u6474se6gsnd.apps.googleusercontent.com';</script>
+    <script src="js/52-drive.js"></script>
     <script src="js/60-input.js"></script>
     <script src="js/70-export.js"></script>
     <script src="js/75-welcome.js"></script>

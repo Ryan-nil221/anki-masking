@@ -80,6 +80,8 @@
         // （上書き保存のボタンは PDF の時に直に書き出すので、許可を訊くためにだけ拾う）
         const t = e.target && e.target.closest && e.target.closest('#btn-save-project-menu, #btn-save-editable-pdf-menu, #btn-overwrite-save');
         if (!t) return;
+        // ドライブの紙の作業データはドライブへ保存する。保存先を選ぶ画面は出さない（52-drive.js）
+        if (t.id === 'btn-save-project-menu' && window.driveLinked && window.driveLinked() && !window.__saveToDownload) return;
         if (!openHandle) { if (t.id !== 'btn-overwrite-save') startFirstSave(t); return; }
         if (!needsPermission || permissionAsk || !openHandle.handle.requestPermission) return;
         try { permissionAsk = openHandle.handle.requestPermission({ mode: 'readwrite' }); }
