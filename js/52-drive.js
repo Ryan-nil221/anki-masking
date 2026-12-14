@@ -143,7 +143,13 @@
             const x = new XMLHttpRequest();
             x.open('PUT', where);
             x.setRequestHeader('Content-Type', 'application/octet-stream');
-            x.upload.onprogress = (e) => { if (e.lengthComputable) showProgress('Google ドライブに保存中', e.loaded / e.total); };
+            // 送り終えても、ドライブが受け取って返事をするまで少し掛かる（12-15 Rayan様「100% なのに終わらん」）。
+            // 送るのを棒の9割に当て、送り終えたら「仕上げ中」にして残りを待つ
+            x.upload.onprogress = (e) => {
+                if (!e.lengthComputable) return;
+                if (e.loaded >= e.total) showProgress('Google ドライブで仕上げ中', 0.92, true);
+                else showProgress('Google ドライブに保存中', 0.9 * e.loaded / e.total);
+            };
             x.onload = () => {
                 if (x.status >= 200 && x.status < 300) { try { resolve(JSON.parse(x.responseText)); } catch (err) { reject(err); } }
                 else reject(new Error(`${x.status} ${x.responseText}`));
@@ -155,7 +161,7 @@
 
     // --- 進み具合（読み込み中の画面に、％と横棒を出す・12-15 Rayan様） ---
     let barEl = null;
-    function showProgress(label, frac) {
+    function showProgress(label, frac, waiting) {
         const loading = document.getElementById('loading-overlay');
         if (!loading) return;
         if (!barEl) {
@@ -168,7 +174,8 @@
         const pct = Math.max(0, Math.min(100, Math.round(frac * 100)));
         barEl.style.display = 'block';
         barEl.firstChild.style.width = pct + '%';
-        setLoadingDetail(`${label}... ${pct}%`);
+        barEl.classList.toggle('is-waiting', !!waiting);
+        setLoadingDetail(waiting ? `${label}...` : `${label}... ${pct}%`);
     }
     function hideProgress() { if (barEl) barEl.style.display = 'none'; }
 
