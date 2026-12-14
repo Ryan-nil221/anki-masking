@@ -1702,6 +1702,9 @@
         #drive-card .drive-lead { margin: 0 0 18px; font-size: 13.5px; line-height: 1.7; color: var(--c-text-sub); }
         #drive-card .drive-note { margin: 16px 0 0; font-size: 12px; line-height: 1.6; color: var(--c-text-muted); }
         .drive-step { display: none; }
+        /* 保存・読み込みの進み具合（読み込み中の画面の中） */
+        #drive-progress { display: none; width: min(280px, 70vw); height: 6px; border-radius: 3px; background: rgba(255,255,255,.25); overflow: hidden; }
+        #drive-progress > div { height: 100%; width: 0; background: #fff; border-radius: 3px; transition: width .15s; }
         .drive-login {
             display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%;
             padding: 11px 0; border-radius: var(--r-md); border: 1.5px solid var(--c-border);

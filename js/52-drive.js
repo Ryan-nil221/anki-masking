@@ -119,7 +119,7 @@
     }
 
     async function meta(id) {
-        const r = await api(`drive/v3/files/${encodeURIComponent(id)}?fields=id,name,modifiedTime,trashed`);
+        const r = await api(`drive/v3/files/${encodeURIComponent(id)}?fields=id,name,modifiedTime,trashed,size`);
         const m = await r.json();
         if (m.trashed) throw Object.assign(new Error('trashed'), { code: 'gone' });
         return m;
@@ -138,9 +138,55 @@
         });
         const where = start.headers.get('Location');
         if (!where) throw new Error('送り先が返ってきませんでした');
-        const r = await fetch(where, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: blob });
-        if (!r.ok) throw new Error(`${r.status} ${await r.text().catch(() => '')}`);
-        return r.json();
+        // fetch では送った量が分からないので、XMLHttpRequest で送る
+        return new Promise((resolve, reject) => {
+            const x = new XMLHttpRequest();
+            x.open('PUT', where);
+            x.setRequestHeader('Content-Type', 'application/octet-stream');
+            x.upload.onprogress = (e) => { if (e.lengthComputable) showProgress('Google ドライブに保存中', e.loaded / e.total); };
+            x.onload = () => {
+                if (x.status >= 200 && x.status < 300) { try { resolve(JSON.parse(x.responseText)); } catch (err) { reject(err); } }
+                else reject(new Error(`${x.status} ${x.responseText}`));
+            };
+            x.onerror = () => reject(new Error('network'));
+            x.send(blob);
+        });
+    }
+
+    // --- 進み具合（読み込み中の画面に、％と横棒を出す・12-15 Rayan様） ---
+    let barEl = null;
+    function showProgress(label, frac) {
+        const loading = document.getElementById('loading-overlay');
+        if (!loading) return;
+        if (!barEl) {
+            barEl = document.createElement('div');
+            barEl.id = 'drive-progress';
+            barEl.innerHTML = '<div></div>';
+            loading.appendChild(barEl);
+        }
+        if (frac == null) { barEl.style.display = 'none'; setLoadingDetail(label + '...'); return; }
+        const pct = Math.max(0, Math.min(100, Math.round(frac * 100)));
+        barEl.style.display = 'block';
+        barEl.firstChild.style.width = pct + '%';
+        setLoadingDetail(`${label}... ${pct}%`);
+    }
+    function hideProgress() { if (barEl) barEl.style.display = 'none'; }
+
+    // 中身を受け取りながら、進み具合を出す（大きさはドライブに訊いた値）
+    async function download(id, size) {
+        const r = await api(`drive/v3/files/${encodeURIComponent(id)}?alt=media`);
+        const total = Number(size) || Number(r.headers.get('Content-Length')) || 0;
+        if (!r.body || !total) return r.text();
+        const reader = r.body.getReader();
+        const parts = []; let got = 0;
+        showProgress('Google ドライブから読み込み中', 0);
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            parts.push(value); got += value.length;
+            showProgress('Google ドライブから読み込み中', got / total);
+        }
+        return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
     }
 
     // --- 今の紙とドライブのファイルの結び付き ---------------------------------------
@@ -184,7 +230,7 @@
         busy = true;
         const loading = document.getElementById('loading-overlay');
         try {
-            if (loading) { setLoadingDetail('Google ドライブに保存中...'); loading.style.display = 'flex'; }
+            if (loading) { showProgress('Google ドライブに保存の準備中', null); loading.style.display = 'flex'; }
             let target = mode === 'new' ? null : link;
             if (target) {
                 // 別の端末で、開いた後に保存されていたら、上書きしてよいか訊く
@@ -221,6 +267,7 @@
             return target ? 'overwrite' : 'new';
         } finally {
             busy = false;
+            hideProgress();
             if (loading) loading.style.display = 'none';
         }
     }
@@ -469,9 +516,11 @@
         const loading = document.getElementById('loading-overlay');
         close();
         try {
-            if (loading) { setLoadingDetail('Google ドライブから読み込み中...'); loading.style.display = 'flex'; }
+            if (loading) { showProgress('Google ドライブから読み込み中', null); loading.style.display = 'flex'; }
             const m = await meta(id);
-            const text = await (await api(`drive/v3/files/${encodeURIComponent(id)}?alt=media`)).text();
+            const text = await download(id, m.size);
+            hideProgress();
+            setLoadingDetail('データを復元中...');
             const data = JSON.parse(text);
             window.setCurrentFileName(m.name.replace(/\.amk$/i, ''));
             await applyProjectData(data);
@@ -485,6 +534,7 @@
             if (err instanceof SyntaxError) alert('このファイルを読み込めませんでした。壊れている可能性があります。');
             else explain(err);
         } finally {
+            hideProgress();
             if (loading) loading.style.display = 'none';
         }
     }
