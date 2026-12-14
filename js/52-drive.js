@@ -214,6 +214,7 @@
                 if (same) target = same;
             }
             setLink({ id: saved.id, name: saved.name, modifiedTime: saved.modifiedTime });
+            window.setCurrentFileName(saved.name.replace(/\.amk$/i, ''));   // 新しい名前で保存した時は札も変える
             if (window.forgetOpenHandle) window.forgetOpenHandle();   // 保存先はドライブになった。パソコンのファイルへは上書きしない
             if (!account) whoAmI().catch(() => {});
             toast(target ? `ドライブの「${saved.name}」に上書き保存しました` : `ドライブに「${saved.name}」を保存しました`);
@@ -226,6 +227,16 @@
 
     // 保存の本体（50-pages.js）から呼ぶ。ドライブのファイルを開いている時だけドライブへ保存する。
     // 押した時の印（Ctrl+S・保存のメニュー）で先にログインを始めておく（下の click の横取り）
+    // 開く前の「保存する」から呼ぶ（89-newdoc.js）。ドライブのファイルへ上書きし、できたら true
+    window.driveOverwriteNow = async () => {
+        try {
+            const blob = new Blob([JSON.stringify(buildProjectData())], { type: 'application/json' });
+            const r = await saveBlob(blob, { mode: 'overwrite' });
+            if (r === 'cancel') return false;
+            window.track('save_document', { method: 'amk', drive: 1, overwrite: 1 });
+            return true;
+        } catch (err) { explain(err); return false; }
+    };
     window.driveSaveIfLinked = async (blob) => {
         if (!link || window.__saveToDownload) return false;
         try { return await saveBlob(blob, { mode: 'overwrite' }); }
@@ -477,12 +488,18 @@
             if (loading) loading.style.display = 'none';
         }
     }
+    // 今の作業に保存していない所があれば、開く前に訊く（新規作成と同じ窓・89-newdoc.js）
+    function pick(id) {
+        close();
+        if (window.askBeforeLeaving && currentBackground) window.askBeforeLeaving(() => openFile(id), '別の作業を開く前に、今の作業を保存しますか？');
+        else openFile(id);
+    }
     listEl.addEventListener('click', (e) => {
         const li = e.target.closest('li[data-id]');
-        if (li) openFile(li.dataset.id);
+        if (li) pick(li.dataset.id);
     });
     listEl.addEventListener('keydown', (e) => {
         const li = e.target.closest('li[data-id]');
-        if (li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openFile(li.dataset.id); }
+        if (li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(li.dataset.id); }
     });
 })();

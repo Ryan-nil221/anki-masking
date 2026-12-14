@@ -502,7 +502,8 @@
                 const jsonStr = JSON.stringify(projectData);
                 const blob = new Blob([jsonStr], { type: 'application/json' });
                 // Google ドライブから開いた（ドライブに保存した）紙なら、ドライブへ保存する（52-drive.js）
-                const dr = window.driveSaveIfLinked ? await window.driveSaveIfLinked(blob) : false;
+                // ドライブの紙でない時は await しない（新規作成の前の確認は、押した直後の保存の済みを見ているため・89-newdoc.js）
+                const dr = window.driveLinked && window.driveLinked() && !window.__saveToDownload ? await window.driveSaveIfLinked(blob) : false;
                 if (dr) {
                     if (dr !== 'cancel') window.track('save_document', { method: 'amk', source: saveSource, drive: 1, overwrite: dr === 'overwrite' ? 1 : 0 });
                     return;

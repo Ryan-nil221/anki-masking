@@ -63,7 +63,7 @@
             overlay.innerHTML =
                 '<div id="newdoc-card" role="dialog" aria-modal="true">' +
                   '<div class="nd-step" data-step="ask">' +
-                    '<h2>新規作成の前に、今の作業を保存しますか？</h2>' +
+                    '<h2 class="nd-ask-title">新規作成の前に、今の作業を保存しますか？</h2>' +
                     '<div class="nd-foot">' +
                       '<button class="btn" data-act="cancel">キャンセル</button>' +
                       '<button class="btn nd-danger" data-act="discard">保存しない</button>' +
@@ -93,6 +93,9 @@
             document.body.appendChild(overlay);
 
             let pendingFiles = null;   // 画面へ落としたファイル（落とした時はファイル選びが要らない）
+            let pendingAction = null;  // 新規作成の代わりに、保存の後でする事（Google ドライブから別の作業を開く・52-drive.js）
+            const askTitle = overlay.querySelector('.nd-ask-title');
+            const ASK_NEW = askTitle.textContent;
             let bypass = false;
 
             const show = (step) => {
@@ -101,10 +104,11 @@
                 const first = overlay.querySelector(`.nd-step[data-step="${step}"] .btn-primary, .nd-step[data-step="${step}"] .nd-choice`);
                 if (first) first.focus();
             };
-            const close = () => { overlay.style.display = 'none'; pendingFiles = null; };
+            const close = () => { overlay.style.display = 'none'; pendingFiles = null; pendingAction = null; askTitle.textContent = ASK_NEW; };
 
             // 新規作成へ進む。落としたファイルがあればそれを開き、無ければファイル選びを開く
             const proceed = () => {
+                if (pendingAction) { const fn = pendingAction; close(); fn(); return; }
                 const files = pendingFiles;
                 close();
                 bypass = true;
@@ -174,14 +178,24 @@
                             alert('保存できませんでした。もう一度お試しください。');
                             return;
                         }
-                        if (pendingFiles) proceed(); else show('pick');
+                        if (pendingFiles || pendingAction) proceed(); else show('pick');
                         return;
                     }
                 }
                 await runSave(kind);
                 if (!savedJustNow) return;   // 失敗した（知らせは保存の側で出ている）。窓は閉じずに選び直せる
                 // 落としたファイルならそのまま開く。ファイル選びは押した手応えの中でしか開けないので、もう一度押してもらう
-                if (pendingFiles) proceed(); else show('pick');
+                if (pendingFiles || pendingAction) proceed(); else show('pick');
+            };
+
+            // 今の作業を捨てる前に訊く（新規作成と同じ窓・12-15 Rayan様「いつものように」）。
+            // 手を加えていなければ訊かずに fn。保存したら・保存しないを選んだら fn
+            window.askBeforeLeaving = (fn, title) => {
+                if (!hasUnsavedWork()) { fn(); return; }
+                pendingFiles = null;
+                pendingAction = fn;
+                askTitle.textContent = title || ASK_NEW;
+                show('ask');
             };
 
             overlay.addEventListener('click', (e) => {
@@ -191,7 +205,14 @@
                 const act = b.dataset.act;
                 if (act === 'cancel') close();
                 else if (act === 'discard' || act === 'pick') proceed();
-                else if (act === 'tosave') show('how');
+                else if (act === 'tosave') {
+                    // ドライブから開いた作業は、形を選ばせずにドライブへ上書きしてから進む（52-drive.js）
+                    if (pendingAction && window.driveLinked && window.driveLinked() && window.driveOverwriteNow) {
+                        const fn = pendingAction;
+                        overlay.style.display = 'none';
+                        window.driveOverwriteNow().then((ok) => { if (ok) { close(); fn(); } else { pendingAction = fn; show('ask'); } });
+                    } else show('how');
+                }
                 else if (act === 'back') show('ask');
                 else if (act === 'pdf' || act === 'amk' || act === 'export') save(act);
             });
