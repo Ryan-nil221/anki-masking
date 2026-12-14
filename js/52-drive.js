@@ -7,6 +7,9 @@
 (() => {
     const CLIENT_ID = window.__driveClientId || '';
     const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+    // 保存する場所を選ぶ Google の画面（Picker）に要る。API キーが無い間は「変える」を出さない
+    const API_KEY = window.__driveApiKey || '';
+    const APP_ID = CLIENT_ID.split('-')[0];   // Google Cloud のプロジェクト番号。選んだフォルダへ書けるようにする
     const FOLDER_NAME = '暗記マスキング';
     const LS_ACCOUNT = 'ankimasking.driveAccount';   // { email, name }：次からアカウントを選ばずに済むように
     const LS_LINK = 'ankimasking.driveFile';         // { id, name, modifiedTime }：今の紙を保存する先のドライブのファイル
@@ -176,7 +179,7 @@
 
     let busy = false;
     // mode：'overwrite' は今の紙のドライブのファイルへ上書き、'new' は name で新しく保存
-    async function saveBlob(blob, { mode, name } = {}) {
+    async function saveBlob(blob, { mode, name, folder } = {}) {
         if (busy) return 'cancel';
         busy = true;
         const loading = document.getElementById('loading-overlay');
@@ -199,7 +202,7 @@
             if (target) {
                 saved = await upload(blob, { id: target.id });
             } else {
-                const parent = await folderId();
+                const parent = folder ? folder.id : await folderId();
                 name = `${(name || window.currentFileName).trim().replace(/\.amk$/i, '')}.amk`;
                 // 同じ名前のファイルがフォルダにあれば、上書きするか訊く（いいえなら別に作る）
                 const r = await api('drive/v3/files?' + new URLSearchParams({
@@ -250,7 +253,7 @@
         close();
         try {
             const blob = new Blob([JSON.stringify(buildProjectData())], { type: 'application/json' });
-            const r = await saveBlob(blob, { mode, name });
+            const r = await saveBlob(blob, { mode, name, folder: mode === 'new' ? saveFolder : null });
             if (r !== 'cancel') window.track('save_document', { method: 'amk', source, drive: 1, overwrite: r === 'overwrite' ? 1 : 0 });
         } catch (err) { explain(err); }
     }
@@ -266,7 +269,8 @@
           '<div class="drive-step" data-step="save">' +
             '<div class="drive-label">名前</div>' +
             '<div class="drive-name-row"><input type="text" id="drive-name" autocomplete="off" spellcheck="false"><span>.amk</span></div>' +
-            '<p class="drive-save-to">保存先：Google ドライブの「' + FOLDER_NAME + '」フォルダ</p>' +
+            '<p class="drive-save-to" id="drive-save-to"><span id="drive-folder"></span>' +
+              '<button type="button" class="link-quiet" id="drive-folder-change">変える</button></p>' +
             '<div class="drive-foot">' +
               '<button type="button" class="btn" id="drive-cancel">キャンセル</button>' +
               '<button type="button" class="btn" id="drive-save-new">新しく保存</button>' +
@@ -294,6 +298,62 @@
     const titleEl = overlay.querySelector('#drive-title');
     const leadEl = overlay.querySelector('.drive-lead');
     let saveSource;
+    let saveFolder = null;   // 選んだ保存先 { id, name }。null は「暗記マスキング」フォルダ（既定）
+    const folderLabel = overlay.querySelector('#drive-folder');
+    const folderBtn = overlay.querySelector('#drive-folder-change');
+    function showFolder() {
+        folderLabel.textContent = (link ? '新しく保存する場所：' : '保存先：') +
+            (saveFolder ? `「${saveFolder.name}」フォルダ` : `Google ドライブの「${FOLDER_NAME}」フォルダ`);
+    }
+    if (!API_KEY) folderBtn.remove();
+
+    // --- 保存する場所を選ぶ（Google の Picker）。選んだフォルダには drive.file のままで書ける ---
+    let pickerReady = null;
+    function loadPicker() {
+        if (pickerReady) return pickerReady;
+        pickerReady = new Promise((resolve, reject) => {
+            const sc = document.createElement('script');
+            sc.src = 'https://apis.google.com/js/api.js';
+            sc.onload = () => window.gapi.load('picker', { callback: resolve, onerror: reject });
+            sc.onerror = reject;
+            document.head.appendChild(sc);
+        }).catch(err => { pickerReady = null; throw Object.assign(err instanceof Error ? err : new Error('picker'), { code: 'gis' }); });
+        return pickerReady;
+    }
+    if (API_KEY) folderBtn.addEventListener('click', async () => {
+        try {
+            const token = await requestToken();
+            await loadPicker();
+            const P = window.google.picker;
+            const view = new P.DocsView(P.ViewId.FOLDERS)
+                .setIncludeFolders(true)
+                .setSelectFolderEnabled(true)
+                .setMimeTypes('application/vnd.google-apps.folder')
+                .setParent('root');
+            overlay.style.display = 'none';   // Google の画面を前に出す（この窓の方が上に重なるため）
+            const picker = new P.PickerBuilder()
+                .setAppId(APP_ID)
+                .setDeveloperKey(API_KEY)
+                .setOAuthToken(token)
+                .setLocale('ja')
+                .setTitle('保存する場所を選ぶ')
+                .addView(view)
+                .setCallback((d) => {
+                    const act = d[P.Response.ACTION];
+                    if (act === P.Action.PICKED) {
+                        const f = d[P.Response.DOCUMENTS][0];
+                        saveFolder = { id: f[P.Document.ID], name: f[P.Document.NAME] };
+                        showFolder();
+                    }
+                    if (act === P.Action.PICKED || act === P.Action.CANCEL) {
+                        overlay.style.display = 'flex';
+                        nameInput.focus();
+                    }
+                })
+                .build();
+            picker.setVisible(true);
+        } catch (err) { overlay.style.display = 'flex'; explain(err); }
+    });
     const emptyEl = overlay.querySelector('#drive-empty');
 
     const showStep = (step) => overlay.querySelectorAll('.drive-step').forEach(s => { s.style.display = s.dataset.step === step ? 'block' : 'none'; });
@@ -340,6 +400,8 @@
         leadEl.style.display = 'none';
         showStep('save');
         nameInput.value = link ? link.name.replace(/\.amk$/i, '') : window.currentFileName;
+        saveFolder = null;   // 新しく保存する場所は、毎回「暗記マスキング」フォルダから
+        showFolder();
         btnOw.style.display = link ? '' : 'none';
         btnOw.textContent = link ? `「${link.name.replace(/\.amk$/i, '')}」に上書き保存` : '上書き保存';
         btnNew.textContent = link ? '新しく保存' : '保存';

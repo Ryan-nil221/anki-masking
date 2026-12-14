@@ -1737,6 +1737,7 @@
         }
         #drive-name:focus { outline: none; border-color: var(--c-accent); }
         .drive-save-to { margin: 0 0 18px; font-size: 12.5px; color: var(--c-text-muted); line-height: 1.6; word-break: break-all; }
+        #drive-folder-change { margin-left: 8px; font-size: 12.5px; background: none; border: 0; padding: 0; cursor: pointer; color: var(--c-accent); text-decoration: underline; font-family: inherit; }
         .drive-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
         .drive-foot .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         #drive-empty { display: none; margin: 0; padding: 18px 12px; text-align: center; font-size: 13px; line-height: 1.7; color: var(--c-text-muted); border: 1.5px dashed var(--c-border); border-radius: var(--r-md); }
