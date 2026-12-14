@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>プライバシーポリシー｜暗記マスキング</title>
+<meta name="description" content="暗記マスキングが扱う情報と、その使い方です。開いた資料はこのサイトのサーバーへ送りません。Google ドライブへの保存は、ご自分のドライブへブラウザから直接書き込みます。">
+<link rel="canonical" href="https://ankimasking.com/privacy/">
+<link rel="icon" type="image/png" href="../favicon.png">
+<!-- Google ドライブ保存（12-15）で、Google の同意画面を本番に公開するために作った（Google が必須とする） -->
+<style>
+  /* /guide/ と同じトークン */
+  :root {
+    --c-bg: #f8fafc; --c-surface: #ffffff;
+    --c-text: #1f2937; --c-text-strong: #0f172a; --c-text-muted: #64748b;
+    --c-border: #e2e8f0; --c-accent: #2e4486; --c-accent-hover: #24386f; --c-on-accent: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --c-bg: #0f1115; --c-surface: #1f2228;
+      --c-text: #e5e7eb; --c-text-strong: #f9fafb; --c-text-muted: #9ca3af;
+      --c-border: #333842; --c-accent: #4a64b8; --c-accent-hover: #5872c6;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--c-bg); color: var(--c-text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Yu Gothic UI", Meiryo, Roboto, sans-serif;
+    line-height: 1.85; font-size: 16px; -webkit-text-size-adjust: 100%;
+  }
+  a { color: var(--c-accent); }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 0 20px 40px; }
+  .site-header { position: sticky; top: 0; z-index: 10; background: var(--c-surface); border-bottom: 1px solid var(--c-border); }
+  .site-header .inner { max-width: 760px; margin: 0 auto; padding: 6px 20px; display: flex; align-items: center; gap: 10px; }
+  .site-header img { width: 22px; height: 22px; }
+  .site-header .name { font-weight: 800; font-size: 16px; color: var(--c-text-strong); text-decoration: none; }
+  .site-header .spacer { flex: 1; }
+  .btn-app { background: var(--c-accent); color: var(--c-on-accent); text-decoration: none; font-weight: 700; font-size: 13.5px; padding: 6px 16px; border-radius: 999px; white-space: nowrap; }
+  .btn-app:hover { background: var(--c-accent-hover); }
+  h1 { font-size: 28px; line-height: 1.45; font-weight: 900; color: var(--c-text-strong); margin: 28px 0 8px; }
+  .lead { color: var(--c-text-muted); margin: 0 0 8px; }
+  h2 { font-size: 20px; font-weight: 800; color: var(--c-text-strong); margin: 44px 0 12px; padding-bottom: 8px; border-bottom: 2px solid var(--c-border); }
+  p { margin: 0 0 14px; }
+  ul { margin: 0 0 14px; padding-left: 1.4em; }
+  li { margin: 0 0 6px; }
+  .date { color: var(--c-text-muted); font-size: 14px; margin-top: 40px; }
+  footer { border-top: 1px solid var(--c-border); margin-top: 40px; padding: 24px 20px 40px; text-align: center; color: var(--c-text-muted); font-size: 14px; }
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <img src="../favicon.png" alt="">
+    <a href="/" class="name">暗記マスキング</a>
+    <span class="spacer"></span>
+    <a href="/" class="btn-app">アプリを開く</a>
+  </div>
+</header>
+
+<div class="wrap">
+<h1>プライバシーポリシー</h1>
+<p class="lead">暗記マスキング（https://ankimasking.com、以下「このサイト」）が扱う情報と、その使い方を説明します。</p>
+
+<h2>開いた資料と作業の中身</h2>
+<p>このサイトで開いた画像・PDF と、その上に書いた黒塗り・文字・手書きなどは、お使いのブラウザの中で処理します。<strong>このサイトのサーバーへは送りません。</strong></p>
+<p>作業の途中の状態は、次に開いた時に続きから戻せるよう、お使いのブラウザの中（IndexedDB）に保存します。この保存はお使いの端末の外へは出ません。ブラウザのサイトデータを消すと消えます。</p>
+
+<h2>Google ドライブへの保存（使う人が選んだ時だけ）</h2>
+<p>「Google でログイン」を押して許可した時だけ、作業データをご自分の Google ドライブに保存し、別の端末から開けるようにします。</p>
+<ul>
+  <li><strong>求める権限は「このアプリで作成したファイルの表示・作成・編集」だけ</strong>です（Google ドライブの drive.file）。ドライブにあるほかのファイルを見ることも、変えることもできません。</li>
+  <li>作業データは、お使いのブラウザからご自分のドライブの「暗記マスキング」フォルダへ直接書き込みます。<strong>このサイトのサーバーを通らず、運営者が中身を見ることはありません。</strong></li>
+  <li>保存した作業データの一覧と中身は、このサイトの画面に出して開くためにだけ読みます。</li>
+  <li>ログインの許可（アクセストークン、最長1時間で切れます）は、そのブラウザのタブの中にだけ置きます。次回のログインを簡単にするため、Google アカウントのメールアドレスをお使いのブラウザに保存します。</li>
+  <li>画面の「ログアウト」で、これらをブラウザから消し、このサイトへの許可も取り消します。<a href="https://myaccount.google.com/connections" target="_blank" rel="noopener">Google アカウントの設定</a>から取り消すこともできます。ドライブに保存したファイルは、取り消した後もご自分のドライブに残り、自由に消せます。</li>
+</ul>
+<p>Google API から受け取った情報の使用と他のアプリへの転送は、限定的な使用の要件を含め、<a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API サービスのユーザーデータに関するポリシー</a>に従います。Google ドライブから受け取った情報を、広告に使うこと、売ること、人に見せることはありません。</p>
+
+<h2>アクセス解析</h2>
+<p>このサイトをよくするため、Google アナリティクスを使っています。ページを見た回数や、どの機能が何回使われたかといった情報を、Cookie を使って集めます。開いた資料の中身は送りません。集めた情報から個人を特定することはしません。</p>
+<p>Google アナリティクスによる情報の扱いは、<a href="https://policies.google.com/technologies/partner-sites?hl=ja" target="_blank" rel="noopener">Google のポリシー</a>をご覧ください。集めてほしくない場合は、<a href="https://tools.google.com/dlpage/gaoptout?hl=ja" target="_blank" rel="noopener">Google アナリティクス オプトアウト アドオン</a>で止められます。</p>
+
+<h2>問い合わせ</h2>
+<p>画面の「問い合わせ」から送られた内容、返事先（書かれた場合だけ）、ブラウザの種類、国を受け取ります。返事と、このサイトをよくするためにだけ使います。</p>
+
+<h2>第三者への提供</h2>
+<p>法令に基づく場合を除き、受け取った情報を第三者へ渡すことはありません。</p>
+
+<h2>変更と問い合わせ先</h2>
+<p>このポリシーを変える時は、このページで知らせます。このポリシーについての問い合わせは、<a href="mailto:ankimasking@gmail.com">ankimasking@gmail.com</a> へお送りください。</p>
+
+<p class="date">2026年12月15日 制定</p>
+</div>
+
+<footer>
+  <a href="/">暗記マスキング</a>　|　<a href="/guide/">使い方</a>
+</footer>
+</body>
+</html>
