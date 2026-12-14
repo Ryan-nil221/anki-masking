@@ -266,7 +266,7 @@
           '<div class="drive-step" data-step="save">' +
             '<div class="drive-label">名前</div>' +
             '<div class="drive-name-row"><input type="text" id="drive-name" autocomplete="off" spellcheck="false"><span>.amk</span></div>' +
-            '<p class="drive-save-to">保存先：<span id="drive-save-email"></span> のドライブの「' + FOLDER_NAME + '」フォルダ</p>' +
+            '<p class="drive-save-to">保存先：Google ドライブの「' + FOLDER_NAME + '」フォルダ</p>' +
             '<div class="drive-foot">' +
               '<button type="button" class="btn" id="drive-cancel">キャンセル</button>' +
               '<button type="button" class="btn" id="drive-save-new">新しく保存</button>' +
@@ -339,7 +339,6 @@
         titleEl.textContent = 'Google ドライブに保存';
         leadEl.style.display = 'none';
         showStep('save');
-        overlay.querySelector('#drive-save-email').textContent = account && account.email ? account.email : '（ログインした Google アカウント）';
         nameInput.value = link ? link.name.replace(/\.amk$/i, '') : window.currentFileName;
         btnOw.style.display = link ? '' : 'none';
         btnOw.textContent = link ? `「${link.name.replace(/\.amk$/i, '')}」に上書き保存` : '上書き保存';
@@ -348,12 +347,8 @@
         overlay.style.display = 'flex';
         // 上書きの時は名前を変えないので、名前を触ったら新しく保存の方を目立たせる
         if (link) btnOw.focus(); else { nameInput.focus(); nameInput.select(); }
-        // ログインがまだならここで始める（押した操作の中なので窓を出せる）。保存先のアカウントを見せる
-        const shown = account && account.email ? Promise.resolve() : null;
-        (tokenValid() ? Promise.resolve() : requestToken())
-            .then(() => shown || whoAmI())
-            .then(() => { if (account) overlay.querySelector('#drive-save-email').textContent = account.email; })
-            .catch(() => {});
+        // ログインがまだならここで始める（押した操作の中なので窓を出せる）
+        if (!tokenValid()) requestToken().catch(() => {});
     }
     btnNew.addEventListener('click', () => runSave('new'));
     btnOw.addEventListener('click', () => runSave('overwrite'));
