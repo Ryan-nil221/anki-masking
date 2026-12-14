@@ -1729,7 +1729,7 @@
         #drive-list li.drive-wait:hover { background: none; }
         .drive-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .drive-time { flex: 0 0 auto; font-size: 12px; color: var(--c-text-muted); }
-        .drive-name-row { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; }
+        .drive-name-row { display: flex; align-items: center; gap: 6px; margin: 0 0 16px; }
         .drive-name-row span { color: var(--c-text-muted); font-size: 14px; }
         #drive-name {
             flex: 1; min-width: 0; box-sizing: border-box; padding: 9px 12px; font: inherit; font-size: 14.5px;
@@ -1737,7 +1737,17 @@
         }
         #drive-name:focus { outline: none; border-color: var(--c-accent); }
         .drive-save-to { margin: 0 0 18px; font-size: 12.5px; color: var(--c-text-muted); line-height: 1.6; word-break: break-all; }
-        #drive-folder-change { margin-left: 8px; font-size: 12.5px; background: none; border: 0; padding: 0; cursor: pointer; color: var(--c-accent); text-decoration: underline; font-family: inherit; }
+        .drive-folder-row {
+            display: flex; align-items: center; gap: 8px; margin: 0 0 20px; padding: 8px 8px 8px 12px;
+            border-radius: var(--r-md); border: 1.5px solid var(--c-border); font-size: 14.5px; color: var(--c-text-strong);
+        }
+        .drive-folder-row .material-symbols-outlined { font-size: 20px; color: var(--c-text-muted); }
+        #drive-folder { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #drive-folder-change {
+            flex: 0 0 auto; padding: 4px 12px; border-radius: var(--r-md); border: 1px solid var(--c-border);
+            background: var(--c-surface); color: var(--c-text); font: inherit; font-size: 13px; cursor: pointer;
+        }
+        #drive-folder-change:hover { border-color: var(--c-text-muted); }
         .drive-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
         .drive-foot .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         #drive-empty { display: none; margin: 0; padding: 18px 12px; text-align: center; font-size: 13px; line-height: 1.7; color: var(--c-text-muted); border: 1.5px dashed var(--c-border); border-radius: var(--r-md); }

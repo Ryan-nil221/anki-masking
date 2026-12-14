@@ -269,8 +269,9 @@
           '<div class="drive-step" data-step="save">' +
             '<div class="drive-label">名前</div>' +
             '<div class="drive-name-row"><input type="text" id="drive-name" autocomplete="off" spellcheck="false"><span>.amk</span></div>' +
-            '<p class="drive-save-to" id="drive-save-to"><span id="drive-folder"></span>' +
-              '<button type="button" class="link-quiet" id="drive-folder-change">変える</button></p>' +
+            '<div class="drive-label">保存先</div>' +
+            '<div class="drive-folder-row"><span class="material-symbols-outlined">folder</span><span id="drive-folder"></span>' +
+              '<button type="button" id="drive-folder-change">変更</button></div>' +
             '<div class="drive-foot">' +
               '<button type="button" class="btn" id="drive-cancel">キャンセル</button>' +
               '<button type="button" class="btn" id="drive-save-new">新しく保存</button>' +
@@ -302,8 +303,7 @@
     const folderLabel = overlay.querySelector('#drive-folder');
     const folderBtn = overlay.querySelector('#drive-folder-change');
     function showFolder() {
-        folderLabel.textContent = (link ? '新しく保存する場所：' : '保存先：') +
-            (saveFolder ? `「${saveFolder.name}」フォルダ` : `Google ドライブの「${FOLDER_NAME}」フォルダ`);
+        folderLabel.textContent = saveFolder ? saveFolder.name : FOLDER_NAME;
     }
     if (!API_KEY) folderBtn.remove();
 
@@ -403,8 +403,9 @@
         saveFolder = null;   // 新しく保存する場所は、毎回「暗記マスキング」フォルダから
         showFolder();
         btnOw.style.display = link ? '' : 'none';
-        btnOw.textContent = link ? `「${link.name.replace(/\.amk$/i, '')}」に上書き保存` : '上書き保存';
-        btnNew.textContent = link ? '新しく保存' : '保存';
+        btnOw.textContent = '上書き';
+        btnOw.title = link ? `「${link.name}」に上書きします（保存先と名前は変わりません）` : '';
+        btnNew.textContent = link ? '新規保存' : '保存';
         btnNew.classList.toggle('btn-primary', !link);
         overlay.style.display = 'flex';
         // 上書きの時は名前を変えないので、名前を触ったら新しく保存の方を目立たせる
