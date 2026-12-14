@@ -1695,6 +1695,9 @@
             max-height: calc(100% - 32px); overflow-y: auto;
         }
         #drive-close { position: absolute; top: 10px; right: 10px; }
+        /* 閉じるの説明は下に出す。上に出すと窓の外にはみ出して切れる（12-15 Rayan様） */
+        #drive-close[data-tip]::after { top: calc(100% + 6px); left: auto; right: 0; transform: translate(0, -4px); }
+        #drive-close[data-tip]:hover::after { transform: translate(0, 0); }
         #drive-card h2 { margin: 0 0 6px; font-size: 21px; font-weight: 700; color: var(--c-text-strong); }
         #drive-card .drive-lead { margin: 0 0 18px; font-size: 13.5px; line-height: 1.7; color: var(--c-text-sub); }
         #drive-card .drive-note { margin: 16px 0 0; font-size: 12px; line-height: 1.6; color: var(--c-text-muted); }

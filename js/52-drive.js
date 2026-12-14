@@ -278,7 +278,7 @@
               '<button type="button" class="btn btn-primary" id="drive-save-ow">上書き保存</button>' +
             '</div>' +
           '</div>' +
-          '<p class="drive-lead">作業データを、ご自分の Google ドライブの「' + FOLDER_NAME + '」フォルダに保存できます。別の端末でも同じアカウントでログインすると、続きを開けます。</p>' +
+          '<p class="drive-lead">同じ Google アカウントなら、別の端末でも続きを開けます。</p>' +
           '<div class="drive-step" data-step="out">' +
             '<button type="button" class="drive-login" id="drive-login"><span class="drive-g" aria-hidden="true"></span>Google でログイン</button>' +
           '</div>' +
@@ -287,9 +287,9 @@
               '<button type="button" class="link-quiet" id="drive-logout">ログアウト</button></div>' +
             '<div class="drive-label">保存したデータ</div>' +
             '<ul id="drive-list"></ul>' +
-            '<p id="drive-empty">まだありません。保存メニューの「Google ドライブ」で保存すると、ここに出ます。</p>' +
+            '<p id="drive-empty">まだありません。保存メニューの「Google ドライブ」から保存できます。</p>' +
           '</div>' +
-          '<p class="drive-note">このサイトのサーバーには保存しません。このサイトが見られるのは、このサイトで保存したファイルだけです。<a href="/privacy/" target="_blank" rel="noopener">プライバシーポリシー</a></p>' +
+          '<p class="drive-note">このサイトのサーバーには保存しません。<a href="/privacy/" target="_blank" rel="noopener">プライバシーポリシー</a></p>' +
         '</div>';
     document.body.appendChild(overlay);
     const listEl = overlay.querySelector('#drive-list');
