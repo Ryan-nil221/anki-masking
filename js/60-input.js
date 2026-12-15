@@ -124,17 +124,38 @@
         document.addEventListener('pointerup', endTouch, true);
         document.addEventListener('pointercancel', endTouch, true);
 
+        // 学習モードで指が黒塗りを少し外れても拾う（12-15 ラヤンさん「細いやつの当たり判定が厳しい」）。
+        // 押した点のまわりを近い順に調べ、画面で 18px 以内に黒塗りがあればそれをめくる。
+        // 点で調べるので、回した黒塗りや手描きの黒塗りも見た目の形どおりに拾える
+        function nearMaskAt(x, y) {
+            if (window.isMasksHidden) return null;
+            for (const r of [6, 12, 18]) {
+                for (let i = 0; i < 12; i++) {
+                    const a = i * Math.PI / 6;
+                    const el = document.elementFromPoint(x + r * Math.cos(a), y + r * Math.sin(a));
+                    const m = el && el.closest && el.closest('#workspace .mask');
+                    if (m) return m;
+                }
+            }
+            return null;
+        }
+
         // 学習モード中の指の扱い：暗記マーカーをタップでめくる／それ以外は1本指でスクロール
         document.addEventListener('pointerup', function (e) {
             if (!focusTapStart) return;
             const moved = Math.hypot(e.clientX - focusTapStart.x, e.clientY - focusTapStart.y);
             const m = focusTapMask;
+            const blank = focusTapStart.blank;
             focusTapMask = null; focusTapStart = null;
             // 動かさずに離した＝タップ。暗記マーカーの上ならめくる
             if (m && m.isConnected && moved <= TAP_SLOP && !window.isMasksHidden) {
                 // 結合したマーカーは仲間ごとめくる
                 window.toggleRevealGroup(m);
                 if (window.maskFlag) window.maskFlag.afterTapReveal(m);
+            } else if (!m && blank && moved <= TAP_SLOP) {
+                // 黒塗りの外をタップしたら、めくってある黒塗りを全部伏せ直す（12-15 ラヤンさん）。
+                // 指を動かした（スクロール）・2本指（拡大）の時は focusTapStart が消えるか moved が大きいので反応しない
+                document.querySelectorAll('#workspace .mask.revealed').forEach(x => x.classList.remove('revealed'));
             }
         });
 
@@ -145,8 +166,10 @@
             // 学習モード：編集はしない。指なら「暗記マーカーをタップでめくる」「1本指でスクロール」
             if (document.body.classList.contains('focus-mode')) {
                 if (e.pointerType !== 'mouse') {
-                    focusTapMask = e.target.closest ? e.target.closest('.mask') : null;
-                    focusTapStart = { x: e.clientX, y: e.clientY };
+                    focusTapMask = (e.target.closest ? e.target.closest('.mask') : null) || nearMaskAt(e.clientX, e.clientY);
+                    // 紙や余白を押した時だけ「黒塗りの外のタップ」に数える（ボタンなどは除く）
+                    const blank = !focusTapMask && !(e.target.closest && e.target.closest('button, a, input, select, textarea, .floating-ui, #floating-tools-container'));
+                    focusTapStart = { x: e.clientX, y: e.clientY, blank };
                     if (focusTapMask && window.maskFlag) window.maskFlag.startLongPress(focusTapMask, e);
                     action = 'pan'; startX = e.clientX; startY = e.clientY;
                     startRect = { scrollLeft: workspaceContainer.scrollLeft, scrollTop: workspaceContainer.scrollTop };

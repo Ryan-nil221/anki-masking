@@ -354,6 +354,8 @@
         body.focus-mode #workspace-container .canvas-element { pointer-events: none !important; }
         body.focus-mode #workspace-container .mask { pointer-events: auto !important; cursor: default; }
         body.focus-mode #btn-focus-mode { color: var(--c-accent); }
+        /* 学習モードでは上の帯をたたんで、資料の見える範囲を広げる（12-15 ラヤンさん。08-15 の「広い画面では残す」を改めた） */
+        body.focus-mode #app-header { display: none; }
 
         #btn-focus-mode {
             position: absolute; bottom: 30px; left: 30px; width: 44px; height: 44px; border-radius: 50%;
@@ -1399,9 +1401,7 @@
                 bottom: calc(var(--tools-h, 170px) + var(--br-h, 52px) + 50px + env(safe-area-inset-bottom, 0px));
             }
             html:not(.phone-desktop) #app-header { gap: 8px; padding-top: 8px; padding-bottom: 8px; }
-            /* 広い画面では学習モードでもヘッダーを残す（08-15 Rayan様の指示）。
-               狭い画面は画面の2割強を取られるので、ここだけはたたんで閲覧に使う */
-            html:not(.phone-desktop) body.focus-mode #app-header { display: none; }
+            /* 学習モードのヘッダーは、広い画面でもたたむ（body.focus-mode #app-header） */
             html:not(.phone-desktop) h1 { font-size: 17px; }
             html:not(.phone-desktop) #current-file-name { max-width: 130px; }
             /* PDFのページ一覧は重ねて出す。押し出すと作業領域が潰れる */
@@ -1602,6 +1602,11 @@
           background: var(--c-accent-tint) !important; color: var(--c-accent) !important; box-shadow: none !important; }
         #floating-properties, .floating-ui { border: none !important; box-shadow: var(--sh-md) !important; border-radius: var(--r-lg) !important; background: var(--c-surface) !important; }
         #btn-focus-mode { border: none !important; box-shadow: var(--sh-md) !important; background: var(--c-surface) !important; }
+        /* iPhone の Safari で、スクロールやズームの後に浮いている帯の影の端が細い線になって紙の上に残る（12-15 ラヤンさん）。
+           帯をそれぞれ別の層で描かせ、紙を描き直す時に影が巻き込まれないようにする。中に固定位置の部品が無い帯だけに付ける */
+        @media (hover: none) {
+            #floating-top-left, #floating-bottom-right, .tool-switch, #btn-focus-mode { transform: translateZ(0); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+        }
         .floating-ui .btn-icon { border-color: var(--c-border-input) !important; }
         #page-navigation input { background: var(--c-surface-3) !important; border-color: transparent !important; border-radius: var(--r-sm) !important; }
         .pdf-page { box-shadow: 0 0 0 1px #e6e9f0, 0 10px 30px -18px rgba(30,45,90,.25) !important; border-radius: 0 !important; }
