@@ -205,6 +205,15 @@
         .dropdown-menu.show { display: flex; }
         /* 上の帯のメニューを開いている間は、帯ごと左の道具の帯より上へ出す（メニューが道具の帯の下に潜っていた・12-15 Rayan様） */
         #app-header:has(.dropdown-menu.show) { z-index: 2100; }
+        /* スマホの縦（phone-desktop）の上の帯は2段に詰める（12-15 Rayan様「上の幅でかい、右に余白ある」）。
+           1段目にロゴと新規作成・データを開く・ドライブ、2段目に開いているファイル名と、元に戻す〜保存〜使い方。
+           前はファイル名が1段を丸ごと使い、3段になっていた */
+        html.phone-desktop .header-title-group { display: contents; }
+        html.phone-desktop .header-title-group .v-divider { display: none; }
+        html.phone-desktop .header-top { justify-content: flex-start; row-gap: 8px; }
+        html.phone-desktop .header-actions { margin-left: auto; }
+        html.phone-desktop #current-file-name { flex: 1 1 120px; min-width: 0; max-width: none; }
+        html.phone-desktop #current-file-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .dropdown-menu li {
             padding: 10px 15px; cursor: pointer; border-radius: var(--r-md); font-size: 13px;
             font-weight: 600; color: var(--c-text); display: flex; align-items: center; gap: 8px;
