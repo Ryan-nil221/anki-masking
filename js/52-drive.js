@@ -94,7 +94,12 @@
         return account;
     }
 
+    let folderCache = null;
     async function folderId() {
+        if (folderCache) return folderCache;
+        return (folderCache = await findOrMakeFolder());
+    }
+    async function findOrMakeFolder() {
         const r = await api('drive/v3/files?' + new URLSearchParams({
             q: `mimeType='application/vnd.google-apps.folder' and name='${q(FOLDER_NAME)}' and trashed=false`,
             fields: 'files(id)', spaces: 'drive', pageSize: '1',
@@ -148,7 +153,7 @@
             x.upload.onprogress = (e) => {
                 if (!e.lengthComputable) return;
                 if (e.loaded >= e.total) showProgress('Google ドライブで仕上げ中', 0.92, true);
-                else showProgress('Google ドライブに保存中', 0.08 + 0.82 * e.loaded / e.total);
+                else showProgress('Google ドライブに保存中', 0.15 + 0.75 * e.loaded / e.total);
             };
             x.onload = () => {
                 if (x.status >= 200 && x.status < 300) { try { resolve(JSON.parse(x.responseText)); } catch (err) { reject(err); } }
@@ -171,13 +176,31 @@
             loading.appendChild(barEl);
         }
         if (frac == null) { barEl.style.display = 'none'; setLoadingDetail(label + '...'); return; }
-        const pct = Math.max(0, Math.min(100, Math.round(frac * 100)));
+        stopCreep();
+        progLabel = label;
+        progFrac = Math.max(progFrac, frac);
+        drawProgress(waiting);
+    }
+    let progFrac = 0, progLabel = '', creepTimer = 0;
+    function drawProgress(waiting) {
+        const pct = Math.max(0, Math.min(100, Math.round(progFrac * 100)));
         barEl.style.display = 'block';
         barEl.firstChild.style.width = pct + '%';
         barEl.classList.toggle('is-waiting', !!waiting);
-        setLoadingDetail(waiting ? `${label}...` : `${label}... ${pct}%`);
+        setLoadingDetail(waiting ? `${progLabel}...` : `${progLabel}... ${pct}%`);
     }
-    function hideProgress() { if (barEl) barEl.style.display = 'none'; }
+    // Google とのやりとりを待つ間も止まって見えないように、limit へ向けて少しずつ進める（12-15 Rayan様「0% の時間が長い」）
+    function creep(limit) {
+        stopCreep();
+        creepTimer = setInterval(() => {
+            if (!barEl || progFrac >= limit) return;
+            progFrac += Math.max(0.002, (limit - progFrac) * 0.06);
+            progFrac = Math.min(progFrac, limit);
+            drawProgress(false);
+        }, 150);
+    }
+    function stopCreep() { if (creepTimer) { clearInterval(creepTimer); creepTimer = 0; } }
+    function hideProgress() { stopCreep(); progFrac = 0; if (barEl) barEl.style.display = 'none'; }
 
     // 中身を受け取りながら、進み具合を出す（大きさはドライブに訊いた値）
     async function download(id, size) {
@@ -237,8 +260,8 @@
         busy = true;
         const loading = document.getElementById('loading-overlay');
         try {
-            // 最初から 0% を出す（12-15 Rayan様「最初の処理中に何パーか出ん」）。確認の間は 0〜8%、送るのが 8〜90%
-            if (loading) { showProgress('Google ドライブに保存中', 0); loading.style.display = 'flex'; }
+            // 最初から 0% を出す（12-15 Rayan様「最初の処理中に何パーか出ん」）。確認の間は 0〜15% を少しずつ、送るのが 15〜90%
+            if (loading) { showProgress('Google ドライブに保存中', 0); creep(0.14); loading.style.display = 'flex'; }
             let target = mode === 'new' ? null : link;
             if (target) {
                 // 別の端末で、開いた後に保存されていたら、上書きしてよいか訊く
@@ -252,22 +275,32 @@
                     if (!confirm(`「${m.name}」は、開いた後に別の端末で保存されています。\nこの端末の内容で上書きしますか？`)) return 'cancel';
                 }
             }
-            showProgress('Google ドライブに保存中', 0.04);
+            showProgress('Google ドライブに保存中', 0.05); creep(0.14);
             let saved;
             if (target) {
-                showProgress('Google ドライブに保存中', 0.08);
+                showProgress('Google ドライブに保存中', 0.1); creep(0.14);
                 saved = await upload(blob, { id: target.id });
             } else {
-                const parent = folder ? folder.id : await folderId();
                 name = `${(name || window.currentFileName).trim().replace(/\.amk$/i, '')}.amk`;
-                // 同じ名前のファイルがフォルダにあれば、上書きするか訊く（いいえなら別に作る）
-                const r = await api('drive/v3/files?' + new URLSearchParams({
-                    q: `'${q(parent)}' in parents and name='${q(name)}' and trashed=false`, fields: 'files(id)', pageSize: '1',
-                }));
-                const same = ((await r.json()).files || [])[0];
-                showProgress('Google ドライブに保存中', 0.08);
+                // フォルダを探すのと、同じ名前のファイルを探すのを同時にして、待ちを1回にする（12-15 Rayan様「0% の時間が長い」）
+                const [parent, sames] = await Promise.all([
+                    folder ? folder.id : folderId(),
+                    api('drive/v3/files?' + new URLSearchParams({
+                        q: `name='${q(name)}' and trashed=false`, fields: 'files(id,parents)', pageSize: '50',
+                    })).then(r => r.json()).then(j => j.files || []),
+                ]);
+                // 同じ名前のファイルが同じフォルダにあれば、上書きするか訊く
+                const same = sames.find(f => (f.parents || []).includes(parent));
+                showProgress('Google ドライブに保存中', 0.1); creep(0.14);
                 if (same && !confirm(`ドライブに同じ名前の「${name}」があります。上書きしますか？`)) return 'cancel';
-                saved = await upload(blob, same ? { id: same.id } : { name, parent });
+                try {
+                    saved = await upload(blob, same ? { id: same.id } : { name, parent });
+                } catch (err) {
+                    // 覚えていた「暗記マスキング」フォルダが消されていたら、探し直して（無ければ作って）もう一度
+                    if (err.code !== 'gone' || folder || same) throw err;
+                    folderCache = null;
+                    saved = await upload(blob, { name, parent: await folderId() });
+                }
                 if (same) target = same;
             }
             setLink({ id: saved.id, name: saved.name, modifiedTime: saved.modifiedTime });
@@ -320,11 +353,16 @@
         if (mode === 'new' && !name) { nameInput.focus(); return; }
         const source = saveSource;
         close();
+        if (!tokenValid()) requestToken().catch(() => {});   // 押した操作の中で始める（後では窓を出せない）
+        const loading = document.getElementById('loading-overlay');
+        if (loading) { showProgress('Google ドライブに保存中', 0); creep(0.05); loading.style.display = 'flex'; }
+        await new Promise(r => setTimeout(r, 30));   // 画面を出してから重い処理に入る
         try {
             const blob = new Blob([JSON.stringify(buildProjectData())], { type: 'application/json' });
             const r = await saveBlob(blob, { mode, name, folder: mode === 'new' ? saveFolder : null });
             if (r !== 'cancel') window.track('save_document', { method: 'amk', source, drive: 1, overwrite: r === 'overwrite' ? 1 : 0 });
         } catch (err) { explain(err); }
+        finally { hideProgress(); if (loading) loading.style.display = 'none'; }
     }
 
     // --- ドライブから開く（窓） ---------------------------------------------------------
@@ -517,6 +555,7 @@
         const t = tok && tok.token;
         forgetToken();
         account = null; writeJSON(localStorage, LS_ACCOUNT, null);
+        folderCache = null;
         setLink(null);
         // このサイトへの許可も取り消す（共用のパソコンで、次の人が開けないように）
         try { if (t && window.google) window.google.accounts.oauth2.revoke(t, () => {}); } catch (_) {}
@@ -527,7 +566,7 @@
         const loading = document.getElementById('loading-overlay');
         close();
         try {
-            if (loading) { showProgress('Google ドライブから読み込み中', 0); loading.style.display = 'flex'; }
+            if (loading) { showProgress('Google ドライブから読み込み中', 0); creep(0.04); loading.style.display = 'flex'; }
             const m = await meta(id);
             const text = await download(id, m.size);
             hideProgress();
