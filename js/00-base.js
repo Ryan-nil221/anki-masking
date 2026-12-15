@@ -52,6 +52,12 @@
         btnSaveMenu.addEventListener('click', (e) => {
             e.stopPropagation();
             saveDropdownMenu.classList.toggle('show');
+            // 画面の左の外へはみ出す時は、はみ出す分だけ右へ寄せる（12-15 iPhone の縦で頭が切れていた・Rayan様）
+            saveDropdownMenu.style.right = '';
+            if (saveDropdownMenu.classList.contains('show')) {
+                const over = 8 - saveDropdownMenu.getBoundingClientRect().left;
+                if (over > 0) saveDropdownMenu.style.right = (-over) + 'px';
+            }
         });
         
         document.addEventListener('click', () => {

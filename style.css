@@ -203,6 +203,8 @@
             min-width: 220px; z-index: 3000;
         }
         .dropdown-menu.show { display: flex; }
+        /* 上の帯のメニューを開いている間は、帯ごと左の道具の帯より上へ出す（メニューが道具の帯の下に潜っていた・12-15 Rayan様） */
+        #app-header:has(.dropdown-menu.show) { z-index: 2100; }
         .dropdown-menu li {
             padding: 10px 15px; cursor: pointer; border-radius: var(--r-md); font-size: 13px;
             font-weight: 600; color: var(--c-text); display: flex; align-items: center; gap: 8px;
