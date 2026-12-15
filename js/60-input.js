@@ -204,6 +204,12 @@
             }
             if (!e.target.closest('#workspace')) return;
 
+            // 黒塗りはいつも一番上にあるので、文字・ペン・蛍光・図形の道具で黒塗りの上を押した時は、
+            // 黒塗りの下にある物を押したことにする（12-15 ラヤンさん「黒塗りの下のテキストを選べない」「下にペンで書けない」）
+            const hitT = (['text', 'pen', 'highlight', 'shape'].includes(currentTool) && e.target.closest('.mask'))
+                ? (document.elementsFromPoint(e.clientX, e.clientY).find(x => !x.closest('.mask') && workspace.contains(x)) || workspace)
+                : e.target;
+
             const rect = workspace.getBoundingClientRect(); const mouseX = (e.clientX - rect.left) / zoomLevel; const mouseY = (e.clientY - rect.top) / zoomLevel;
 
             // 編集中のテキストを触った時の振り分け：
@@ -372,7 +378,7 @@
                 return; 
             }
 
-            const draggableTarget = canPickExisting ? e.target.closest(pickSelector) : null;
+            const draggableTarget = canPickExisting ? hitT.closest(pickSelector) : null;
             if (draggableTarget) {
                 // Ctrl（⌘）を押しながらのクリックは、選択に足す／外す
                 // （Shift は背景PDFの文字選択に使うので、複数選択には使わない）
@@ -558,7 +564,7 @@
                 drawingBox.style.display = 'none';
             } else if (currentTool === 'pen') {
                 action = 'draw_pen';
-                const page = e.target.closest('.pdf-page');
+                const page = hitT.closest('.pdf-page');
                 activeDrawSvg = page ? page.querySelector('.drawing-svg') : workspace.querySelector('.drawing-svg');
                 if (!activeDrawSvg) return;
 

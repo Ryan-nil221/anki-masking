@@ -305,7 +305,7 @@
                     }
 
                     eCtx.scale(scaleRatio, scaleRatio);
-                    for (const el of state.elements) {
+                    for (const el of window.masksLast(state.elements)) {
                         if (el.type === 'image') continue;   // 写真は手描きより先に描き済み
                         await drawDOMElementToCanvas(eCtx, el);
                     }
@@ -381,7 +381,7 @@
             const pageDiv = document.getElementById(`pdf-page-${pageIndex}`);
             const pageTop = pageDiv ? pageDiv.offsetTop : 0;
             ctx.translate(0, -pageTop);
-            for (const el of state.elements) {
+            for (const el of window.masksLast(state.elements)) {
                 if (el.type === 'image') continue;   // 写真は手描きより先に描き済み
                 await drawDOMElementToCanvas(ctx, el);
             }
@@ -536,7 +536,7 @@
                 }
 
                 // --- 要素をz順に。ベクタで描けるものはベクタ、テキスト/画像はラスタ埋め込み。
-                for (const data of state.elements) {
+                for (const data of window.masksLast(state.elements)) {
                     if (window.isMasksHidden && (data.type === 'mask' || data.type === 'freehand-mask')) continue;
                     const left = parseFloat(data.left || 0);
                     const top = parseFloat(data.top || 0);
@@ -673,7 +673,7 @@
                 const pageDiv = document.getElementById(`pdf-page-${i}`);
                 const pageTop = pageDiv ? pageDiv.offsetTop : 0;
                 eCtx.translate(0, -pageTop);
-                for (const el of state.elements) {
+                for (const el of window.masksLast(state.elements)) {
                     if (el.type === 'image') continue;   // 写真は手描きより先に描き済み
                     await drawDOMElementToCanvas(eCtx, el);
                 }

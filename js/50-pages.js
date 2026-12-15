@@ -551,8 +551,7 @@
                     if (data.marked) el.dataset.marked = '1';
                 // 写真は保存された重なり順を使わない（いつも一番下・09-11 Rayan様）
                     if (data.zIndex && data.type !== 'image') {
-                        el.style.zIndex = data.zIndex;
-                        if (parseInt(data.zIndex) > window.globalZIndex) window.globalZIndex = parseInt(data.zIndex);
+                        window.applySavedZ(el, data.zIndex);
                     }
                 });
             }

@@ -164,6 +164,9 @@
         // 写真はいつも一番下に敷く（紙より上・手描きより下）。
         // 上からペンでも文字でも書けるように（09-11 Rayan様）。
         window.IMAGE_Z_INDEX = 1;
+        // 黒塗りはいつも一番上（12-15 ラヤンさん「常に黒が上」）。黒塗りだけ重なりの番号に大きな下駄を履かせ、
+        // 後から置いた文字・ペン・図形が上に来ないようにする。黒塗りどうしの順はそのまま
+        window.MASK_Z_BASE = 100000;
         window.bringToFront = function(element) {
             if (!element) return;
             if (element.classList && element.classList.contains('image-element')) {
@@ -171,7 +174,21 @@
                 return;
             }
             window.globalZIndex++;
-            element.style.zIndex = window.globalZIndex;
+            const isMask = element.classList && element.classList.contains('mask');
+            element.style.zIndex = isMask ? window.MASK_Z_BASE + window.globalZIndex : window.globalZIndex;
+        };
+        // 保存した重なりの番号を戻す。前に保存した黒塗りは下駄が無いので足す
+        window.applySavedZ = function(el, z) {
+            let n = parseInt(z); if (isNaN(n)) return;
+            const isMask = el.classList && el.classList.contains('mask');
+            const raw = n >= window.MASK_Z_BASE ? n - window.MASK_Z_BASE : n;
+            el.style.zIndex = isMask ? window.MASK_Z_BASE + raw : raw;
+            if (raw > window.globalZIndex) window.globalZIndex = raw;
+        };
+        // 書き出しで描く順：黒塗りを最後に（画面と同じく一番上に来るように）
+        window.masksLast = function(els) {
+            const isM = d => d.type === 'mask' || d.type === 'freehand-mask';
+            return els.filter(d => !isM(d)).concat(els.filter(isM));
         };
 
         const imageInput = document.getElementById('imageInput');
@@ -380,7 +397,33 @@
 
         document.getElementById('btn-focus-mode').addEventListener('click', function() {
             clearRevealedMasks(); // めくった状態を持ち越さない
+            // 学習モードの出入りで上の帯がたたまれても、紙が画面の上で動かないようにする（12-15 ラヤンさん）。
+            // 入る時：紙が上へずれた分だけ送りを戻し、戻しきれない分（一番上にいる時）は紙の上に余白を足す。
+            // 出る時：足した余白を外し、紙が下へずれた分だけ送りを進める
+            const wsWrap = document.getElementById('workspace-wrapper');
+            const wsEl = document.getElementById('workspace');
+            const topBefore = wsEl.getBoundingClientRect().top;
+            const entering = !document.body.classList.contains('focus-mode');
+            // 足した余白は紙のまわりの余白（marginTop）に上乗せしてあるので、出る時はその分だけ引く
+            if (!entering && wsWrap.dataset.focusPad) {
+                wsWrap.style.marginTop = Math.max(0, (parseFloat(wsWrap.style.marginTop) || 0) - parseFloat(wsWrap.dataset.focusPad)) + 'px';
+                delete wsWrap.dataset.focusPad;
+            }
             document.body.classList.toggle('focus-mode');
+            {
+                const d = wsEl.getBoundingClientRect().top - topBefore;   // 入る時は負（上へずれた）、出る時は正
+                if (entering && d < 0) {
+                    const need = -d, canScroll = Math.min(need, workspaceContainer.scrollTop);
+                    workspaceContainer.scrollTop -= canScroll;
+                    const pad = need - canScroll;
+                    if (pad > 0.5) {
+                        wsWrap.style.marginTop = ((parseFloat(wsWrap.style.marginTop) || 0) + pad) + 'px';
+                        wsWrap.dataset.focusPad = pad;
+                    }
+                } else if (!entering && d !== 0) {
+                    workspaceContainer.scrollTop += d;
+                }
+            }
             const icon = this.querySelector('.material-symbols-outlined');
             window.track('focus_mode', { state: document.body.classList.contains('focus-mode') ? 'on' : 'off' });
             if (document.body.classList.contains('focus-mode')) {
