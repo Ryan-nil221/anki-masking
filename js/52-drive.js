@@ -452,12 +452,13 @@
             const token = await requestToken();
             await loadPicker();
             const P = window.google.picker;
+            const back = () => { overlay.classList.remove('is-away'); nameInput.focus(); };
             const view = new P.DocsView(P.ViewId.FOLDERS)
                 .setIncludeFolders(true)
                 .setSelectFolderEnabled(true)
                 .setMimeTypes('application/vnd.google-apps.folder')
                 .setParent('root');
-            overlay.style.display = 'none';   // Google の画面を前に出す（この窓の方が上に重なるため）
+            overlay.classList.add('is-away');   // この窓は引っ込め、暗い幕の上に Google の画面を出す（CSS の .picker-dialog）
             const picker = new P.PickerBuilder()
                 .setAppId(APP_ID)
                 .setDeveloperKey(API_KEY)
@@ -472,14 +473,12 @@
                         saveFolder = { id: f[P.Document.ID], name: f[P.Document.NAME] };
                         showFolder();
                     }
-                    if (act === P.Action.PICKED || act === P.Action.CANCEL) {
-                        overlay.style.display = 'flex';
-                        nameInput.focus();
-                    }
+                    if (act === P.Action.PICKED || act === P.Action.CANCEL) back();
                 })
                 .build();
-            picker.setVisible(true);
-        } catch (err) { overlay.style.display = 'flex'; explain(err); }
+            // 窓が引っ込むのを少し見せてから出す
+            setTimeout(() => picker.setVisible(true), 120);
+        } catch (err) { overlay.classList.remove('is-away'); explain(err); }
     });
     const emptyEl = overlay.querySelector('#drive-empty');
 
@@ -538,6 +537,7 @@
         placeSeg.querySelectorAll('button').forEach(b => b.classList.toggle('is-on', b.dataset.place === savePlace));
         if (extEl) extEl.textContent = extFor(saveKind);
         folderRow.style.display = savePlace === 'drive' ? '' : 'none';
+        if (savePlace === 'drive' && API_KEY) loadPicker().catch(() => {});   // 「変更」ですぐ出せるよう、先に読んでおく
         if (!nameTouched) nameInput.value = suggestName();
     }
     kindSeg.addEventListener('click', (e) => { const b = e.target.closest('button[data-kind]'); if (b) { saveKind = b.dataset.kind; showSaveForm(); } });
@@ -589,14 +589,14 @@
         emptyEl.style.display = 'none';
         requestToken().then(refresh, (err) => { showStep('out'); if (err.code === 'scope' || err.code === 'gis') explain(err); });
     }
-    function close() { overlay.style.display = 'none'; }
+    function close() { overlay.style.display = 'none'; overlay.classList.remove('is-away'); }
 
     const btn = document.getElementById('btn-drive');
     if (btn) btn.addEventListener('click', open);
     overlay.querySelector('#drive-close').addEventListener('click', close);
-    overlay.addEventListener('pointerdown', (e) => { if (e.target === overlay) close(); });
+    overlay.addEventListener('pointerdown', (e) => { if (e.target === overlay && !overlay.classList.contains('is-away')) close(); });
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && overlay.style.display === 'flex') { e.stopPropagation(); close(); }
+        if (e.key === 'Escape' && overlay.style.display === 'flex' && !overlay.classList.contains('is-away')) { e.stopPropagation(); close(); }
     }, true);
     overlay.querySelector('#drive-login').addEventListener('click', () => {
         requestToken().then(refresh, explain);
