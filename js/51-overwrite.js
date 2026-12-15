@@ -165,6 +165,8 @@
         if (menu) menu.classList.remove('show');
         if (window.driveLinked && window.driveLinked()) { window.driveSaveAs(); return; }
         if (!window.canSaveAs()) return;
+        // 名前と形と保存先を選ぶ窓（52-drive.js）。ドライブが使えない時だけ、パソコンの保存画面を直に出す
+        if (window.openSaveAsWindow) { window.openSaveAsWindow(openHandle.kind, 'pc', openHandle.handle.name); return; }
         const kind = openHandle.kind;
         const base = openHandle.handle.name.replace(/\.[^.]+$/, '');
         const t = kind === 'pdf'

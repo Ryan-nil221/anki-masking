@@ -1796,10 +1796,11 @@
         .dropdown-menu li.save-place { display: flex; gap: 0; margin: 4px 12px 6px; padding: 3px; border-radius: 999px; background: var(--c-surface-2); cursor: default; }
         .dropdown-menu li.save-place[style*="none"] { display: none; }
         .dropdown-menu li.save-place:hover { background: var(--c-surface-2); color: inherit; }
-        .save-place button {
+        .drive-seg { display: flex; padding: 3px; margin: 0 0 16px; border-radius: 999px; background: var(--c-surface-2); }
+        .save-place button, .drive-seg button {
             flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; height: 34px; padding: 0 8px; overflow: hidden;
             border: 0; border-radius: 999px; background: transparent; color: var(--c-text-sub); cursor: pointer; white-space: nowrap;
             font: 600 13px 'IBM Plex Sans JP', 'IBM Plex Sans', sans-serif;
         }
-        .save-place button .material-symbols-outlined { font-size: 18px; }
-        .save-place button.is-on { background: var(--c-surface); color: var(--c-accent); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+        .save-place button .material-symbols-outlined, .drive-seg button .material-symbols-outlined { font-size: 18px; }
+        .save-place button.is-on, .drive-seg button.is-on { background: var(--c-surface); color: var(--c-accent); box-shadow: 0 1px 3px rgba(0,0,0,.15); }

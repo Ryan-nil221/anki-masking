@@ -358,13 +358,15 @@
     // 保存メニューの下で「Google ドライブ」を選んで形を押した時（53-savemenu.js）
     window.driveSaveNew = (kind) => openSave(kind, false);
     // 名前を付けて保存（ドライブのファイルを開いている時）。同じ形で、名前とフォルダを決めて新しく保存する
-    window.driveSaveAs = () => { if (link) openSave(link.kind || 'amk', true); };
+    window.driveSaveAs = () => { if (link) openSave(link.kind || 'amk', true, 'drive', link.name); };
 
     async function runSave() {
         const name = nameInput.value.trim();
         if (!name) { nameInput.focus(); return; }
         const kind = saveKind, folder = saveFolder;
         close();
+        // このパソコンを選んだ時は、パソコンの保存画面へ（押した操作の中で出す・53-savemenu.js）
+        if (saveAsMode && savePlace === 'pc') { window.saveToPcNamed(kind, `${stripExt(name)}${extFor(kind)}`); return; }
         if (!tokenValid()) requestToken().catch(() => {});   // 押した操作の中で始める（後では窓を出せない）
         try {
             const blob = await window.produceSaveBlob(kind);
@@ -385,7 +387,15 @@
           '<div class="drive-step" data-step="save">' +
             '<div class="drive-label">名前</div>' +
             '<div class="drive-name-row"><input type="text" id="drive-name" autocomplete="off" spellcheck="false"><span>.amk</span></div>' +
+            // 名前を付けて保存の時だけ、形と保存先も選べる（12-15 ラヤンさん「名前を付けて保存の後でも形式を変えたい」）
+            '<div class="drive-as-only"><div class="drive-label">形</div><div class="drive-seg" id="drive-kind">' +
+              '<button type="button" data-kind="amk"><span class="material-symbols-outlined">data_object</span>作業データ</button>' +
+              '<button type="button" data-kind="pdf"><span class="material-symbols-outlined">picture_as_pdf</span>PDF（編集用）</button>' +
+              '<button type="button" data-kind="export"><span class="material-symbols-outlined">image</span>PDF／画像</button></div></div>' +
             '<div class="drive-label">保存先</div>' +
+            '<div class="drive-as-only"><div class="drive-seg" id="drive-place">' +
+              '<button type="button" data-place="pc"><span class="material-symbols-outlined">computer</span>このパソコン</button>' +
+              '<button type="button" data-place="drive"><span class="material-symbols-outlined">cloud</span>Google ドライブ</button></div></div>' +
             '<div class="drive-folder-row"><span class="material-symbols-outlined">folder</span><span id="drive-folder"></span>' +
               '<button type="button" id="drive-folder-change">変更</button></div>' +
             '<div class="drive-foot">' +
@@ -511,26 +521,56 @@
         }
     }
 
-    // 保存の窓：名前と保存先のフォルダを決めて、新しく保存する。asCopy は名前を付けて保存
-    function openSave(kind, asCopy) {
+    // 保存の窓：名前と保存先のフォルダを決めて、新しく保存する。
+    // asCopy は名前を付けて保存：形と保存先（このパソコン／Google ドライブ）も選べる
+    let saveAsMode = false, savePlace = 'drive', nameTouched = false, asFrom = null;   // asFrom：名前を付けて保存の元 { kind, name }
+    const kindSeg = overlay.querySelector('#drive-kind');
+    const placeSeg = overlay.querySelector('#drive-place');
+    const folderRow = overlay.querySelector('.drive-folder-row');
+    const pcLabel = placeSeg.querySelector('[data-place="pc"]');
+    if (typeof window.showSaveFilePicker !== 'function') pcLabel.lastChild.textContent = 'この端末';
+    // 名前を付けて保存は、開いているファイルと同じ形なら「その名前のコピー」、形を変えたらその形の名前
+    const suggestName = () => !saveAsMode ? defaultName(saveKind)
+        : asFrom && asFrom.kind === saveKind ? `${stripExt(asFrom.name)}のコピー` : defaultName(saveKind);
+    function showSaveForm() {
+        overlay.querySelectorAll('.drive-as-only').forEach(el => { el.style.display = saveAsMode ? '' : 'none'; });
+        kindSeg.querySelectorAll('button').forEach(b => b.classList.toggle('is-on', b.dataset.kind === saveKind));
+        placeSeg.querySelectorAll('button').forEach(b => b.classList.toggle('is-on', b.dataset.place === savePlace));
+        if (extEl) extEl.textContent = extFor(saveKind);
+        folderRow.style.display = savePlace === 'drive' ? '' : 'none';
+        if (!nameTouched) nameInput.value = suggestName();
+    }
+    kindSeg.addEventListener('click', (e) => { const b = e.target.closest('button[data-kind]'); if (b) { saveKind = b.dataset.kind; showSaveForm(); } });
+    placeSeg.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-place]'); if (!b) return;
+        savePlace = b.dataset.place; showSaveForm();
+        if (savePlace === 'drive' && !tokenValid()) requestToken().catch(() => {});   // 押した操作の中で始める
+    });
+    nameInput.addEventListener('input', () => { nameTouched = true; });
+    function openSave(kind, asCopy, place, fromName) {
         if (!currentBackground) { alert('まずは画像かPDFを新規作成で開いてください。'); return; }
         saveKind = kind;
+        asFrom = asCopy && fromName ? { kind, name: fromName } : null;
+        saveAsMode = !!asCopy;
+        savePlace = asCopy ? (place || 'drive') : 'drive';
+        nameTouched = false;
         titleEl.textContent = asCopy ? '名前を付けて保存' : 'Google ドライブに保存';
         leadEl.style.display = 'none';
         showStep('save');
-        nameInput.value = asCopy ? `${defaultName(kind)}のコピー` : defaultName(kind);
-        if (extEl) extEl.textContent = extFor(kind);
         // 名前を付けて保存は開いているファイルと同じフォルダ、ほかは「暗記マスキング」フォルダから
         saveFolder = asCopy && link && link.folder ? link.folder : null;
         showFolder();
+        showSaveForm();
         btnOw.style.display = 'none';
         btnNew.textContent = '保存';
         btnNew.classList.add('btn-primary');
         overlay.style.display = 'flex';
         nameInput.focus(); nameInput.select();
         // ログインがまだならここで始める（押した操作の中なので窓を出せる）
-        if (!tokenValid()) requestToken().catch(() => {});
+        if (savePlace === 'drive' && !tokenValid()) requestToken().catch(() => {});
     }
+    // 名前を付けて保存（51-overwrite.js から）。kind は開いているファイルの形、place はその場所
+    window.openSaveAsWindow = (kind, place, fromName) => openSave(kind, true, place, fromName);
     btnNew.addEventListener('click', () => runSave());
     overlay.querySelector('#drive-cancel').addEventListener('click', () => close());
     nameInput.addEventListener('keydown', (e) => {

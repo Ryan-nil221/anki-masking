@@ -79,11 +79,11 @@
         return currentBackground.type === 'pdf' ? `${base}_マスキング.pdf` : `${base}_マスキング.png`;
     };
     const methodOf = (kind) => kind === 'amk' ? 'amk' : kind === 'pdf' ? 'editable_pdf' : 'export';
-    async function saveToPc(kind) {
+    async function saveToPc(kind, name) {
         // 保存先を選ぶ画面は、押した瞬間に出す（中身を作り終えてからでは、押した操作の扱いが切れて出せない）
         if (typeof window.showSaveFilePicker === 'function' && window.isSecureContext) {
             let pick;
-            try { pick = window.showSaveFilePicker({ suggestedName: suggested(kind), types: [pickerType(kind)] }); }
+            try { pick = window.showSaveFilePicker({ suggestedName: name || suggested(kind), types: [pickerType(kind)] }); }
             catch (err) { console.error(err); pick = null; }
             if (pick) {
                 let h;
@@ -108,13 +108,22 @@
                 const r = await produce('amk');
                 const url = URL.createObjectURL(r.blob);
                 const a = document.createElement('a');
-                a.download = r.name; a.href = url; a.click();
+                a.download = name || r.name; a.href = url; a.click();
                 setTimeout(() => URL.revokeObjectURL(url), 1000);
                 window.track('save_document', { method: 'amk', source: 'menu' });
+            } else if (name) {
+                const r = await produce(kind);
+                if (!r) return;
+                const url = URL.createObjectURL(r.blob);
+                const a = document.createElement('a');
+                a.download = name; a.href = url; a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
             } else if (kind === 'pdf') await exportEditablePdf();
             else await runNativeExport();
         } finally { window.__saveToDownload = false; }
     }
+    // 名前を付けて保存の窓で「このパソコン」を選んだ時（52-drive.js）。押した操作の中で呼ぶこと
+    window.saveToPcNamed = (kind, name) => { saveToPc(kind, name).catch(err => { console.error(err); alert('保存エラーが発生しました。'); }); };
 
     // --- 形の行 ---------------------------------------------------------------------
     const KINDS = { 'btn-save-kind-amk': 'amk', 'btn-save-kind-pdf': 'pdf', 'btn-save-kind-export': 'export' };
