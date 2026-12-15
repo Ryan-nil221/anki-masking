@@ -148,7 +148,7 @@
             x.upload.onprogress = (e) => {
                 if (!e.lengthComputable) return;
                 if (e.loaded >= e.total) showProgress('Google ドライブで仕上げ中', 0.92, true);
-                else showProgress('Google ドライブに保存中', 0.9 * e.loaded / e.total);
+                else showProgress('Google ドライブに保存中', 0.08 + 0.82 * e.loaded / e.total);
             };
             x.onload = () => {
                 if (x.status >= 200 && x.status < 300) { try { resolve(JSON.parse(x.responseText)); } catch (err) { reject(err); } }
@@ -186,12 +186,12 @@
         if (!r.body || !total) return r.text();
         const reader = r.body.getReader();
         const parts = []; let got = 0;
-        showProgress('Google ドライブから読み込み中', 0);
+        showProgress('Google ドライブから読み込み中', 0.05);
         for (;;) {
             const { done, value } = await reader.read();
             if (done) break;
             parts.push(value); got += value.length;
-            showProgress('Google ドライブから読み込み中', got / total);
+            showProgress('Google ドライブから読み込み中', 0.05 + 0.95 * got / total);
         }
         return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
     }
@@ -237,7 +237,8 @@
         busy = true;
         const loading = document.getElementById('loading-overlay');
         try {
-            if (loading) { showProgress('Google ドライブに保存の準備中', null); loading.style.display = 'flex'; }
+            // 最初から 0% を出す（12-15 Rayan様「最初の処理中に何パーか出ん」）。確認の間は 0〜8%、送るのが 8〜90%
+            if (loading) { showProgress('Google ドライブに保存中', 0); loading.style.display = 'flex'; }
             let target = mode === 'new' ? null : link;
             if (target) {
                 // 別の端末で、開いた後に保存されていたら、上書きしてよいか訊く
@@ -251,8 +252,10 @@
                     if (!confirm(`「${m.name}」は、開いた後に別の端末で保存されています。\nこの端末の内容で上書きしますか？`)) return 'cancel';
                 }
             }
+            showProgress('Google ドライブに保存中', 0.04);
             let saved;
             if (target) {
+                showProgress('Google ドライブに保存中', 0.08);
                 saved = await upload(blob, { id: target.id });
             } else {
                 const parent = folder ? folder.id : await folderId();
@@ -262,6 +265,7 @@
                     q: `'${q(parent)}' in parents and name='${q(name)}' and trashed=false`, fields: 'files(id)', pageSize: '1',
                 }));
                 const same = ((await r.json()).files || [])[0];
+                showProgress('Google ドライブに保存中', 0.08);
                 if (same && !confirm(`ドライブに同じ名前の「${name}」があります。上書きしますか？`)) return 'cancel';
                 saved = await upload(blob, same ? { id: same.id } : { name, parent });
                 if (same) target = same;
@@ -523,7 +527,7 @@
         const loading = document.getElementById('loading-overlay');
         close();
         try {
-            if (loading) { showProgress('Google ドライブから読み込み中', null); loading.style.display = 'flex'; }
+            if (loading) { showProgress('Google ドライブから読み込み中', 0); loading.style.display = 'flex'; }
             const m = await meta(id);
             const text = await download(id, m.size);
             hideProgress();
