@@ -52,6 +52,15 @@
         refreshSaveAs();
         rememberHandle();
     };
+    window.adoptSavedHandle = (h, kind) => {
+        openHandle = { handle: h, kind };
+        candidate = null;
+        needsPermission = false;
+        rememberHandle();
+        if (window.forgetDriveLink) window.forgetDriveLink();   // 保存先はパソコンになった。ドライブのファイルへは上書きしない
+        window.setCurrentFileName(h.name.replace(/\.[^.]+$/, '').replace(/_編集用$/, ''));
+        refreshSaveAs();
+    };
     window.forgetOpenHandle = () => { openHandle = null; candidate = null; refreshSaveAs(); rememberHandle(); };
 
     // --- 前回の作業から再開した時も上書きできるように（11-28 Rayan様） ---
@@ -79,7 +88,9 @@
         // 代わりに押す項目（上の帯のメニュー）と上書き保存のボタンは、この2つを押し直すので、ここで1回だけ拾う
         // （上書き保存のボタンは PDF の時に直に書き出すので、許可を訊くためにだけ拾う）
         const t = e.target && e.target.closest && e.target.closest('#btn-save-project-menu, #btn-save-editable-pdf-menu, #btn-overwrite-save');
-        if (!t) return;
+        if (!t || window.__saveToDownload) return;
+        // ドライブのファイルを開いている時の上書き保存はドライブへ（52-drive.js）
+        if (t.id === 'btn-overwrite-save' && window.driveLinked && window.driveLinked()) return;
         // ドライブの紙の作業データはドライブへ保存する。保存先を選ぶ画面は出さない（52-drive.js）
         if (t.id === 'btn-save-project-menu' && window.driveLinked && window.driveLinked() && !window.__saveToDownload) return;
         if (!openHandle) { if (t.id !== 'btn-overwrite-save') startFirstSave(t); return; }
@@ -115,15 +126,35 @@
     // 保存先と名前を選んでもらい、開いているのと同じ形で書く。書いた後は新しいファイルが上書きの相手になる（Word などと同じ）。
     let saveAsHandle = null;
     window.canSaveAs = () => !!openHandle && typeof window.showSaveFilePicker === 'function';
+    // 上書きできるファイルを開いているか（パソコンのファイルか、ドライブのファイル）
+    window.hasOpenFile = () => window.canSaveAs() || !!(window.driveLinked && window.driveLinked());
+    // 開いているファイルの欄（12-15 ラヤンさん：ドライブのファイルでも同じ欄を出す）
     function refreshSaveAs() {
-        const show = window.canSaveAs() ? '' : 'none';
+        const drive = window.driveLinkInfo ? window.driveLinkInfo() : null;
+        const local = window.canSaveAs() ? openHandle : null;
+        const show = drive || local ? '' : 'none';
         document.querySelectorAll('.save-open-only, .save-as-proxy').forEach(el => { el.style.display = show; });
+        const fileName = drive ? drive.name : local ? local.handle.name : '';
         const name = document.getElementById('save-open-name');
-        if (name) name.textContent = openHandle ? openHandle.handle.name : '';
+        if (name) name.textContent = fileName;
+        const compact = document.getElementById('save-open-name-compact');
+        if (compact) compact.textContent = fileName;
+        const row = document.querySelector('#save-dropdown-menu .save-file-row');
+        if (row) {
+            const icon = row.querySelector('.material-symbols-outlined');
+            if (icon) icon.textContent = drive ? 'cloud' : 'description';
+            const sub = row.querySelector('small');
+            if (sub) sub.textContent = drive ? 'Google ドライブで開いているファイル' : 'このパソコンで開いているファイル';
+        }
+        if (window.syncSavePlace) window.syncSavePlace(drive ? 'drive' : local ? 'pc' : null);   // 下の保存先を、開いているファイルのある側に（53-savemenu.js）
     }
+    window.refreshOpenPanel = refreshSaveAs;
     // 上書き保存のボタン：開いているのと同じ形で保存する（その中で上書きになる）
     const overwriteBtn = document.getElementById('btn-overwrite-save');
     if (overwriteBtn) overwriteBtn.addEventListener('click', () => {
+        const menu = document.getElementById('save-dropdown-menu');
+        if (menu) menu.classList.remove('show');
+        if (window.driveLinked && window.driveLinked()) { window.driveOverwrite(); return; }
         if (!openHandle) return;
         if (openHandle.kind === 'pdf') exportEditablePdf();
         else document.getElementById('btn-save-project-menu').click();
@@ -132,6 +163,7 @@
     if (saveAsItem) saveAsItem.addEventListener('click', async () => {
         const menu = document.getElementById('save-dropdown-menu');
         if (menu) menu.classList.remove('show');
+        if (window.driveLinked && window.driveLinked()) { window.driveSaveAs(); return; }
         if (!window.canSaveAs()) return;
         const kind = openHandle.kind;
         const base = openHandle.handle.name.replace(/\.[^.]+$/, '');
@@ -225,4 +257,5 @@
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
     }
+    window.saveToast = toast;
 })();

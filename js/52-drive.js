@@ -12,7 +12,7 @@
     const APP_ID = CLIENT_ID.split('-')[0];   // Google Cloud のプロジェクト番号。選んだフォルダへ書けるようにする
     const FOLDER_NAME = '暗記マスキング';
     const LS_ACCOUNT = 'ankimasking.driveAccount';   // { email, name }：次からアカウントを選ばずに済むように
-    const LS_LINK = 'ankimasking.driveFile';         // { id, name, modifiedTime }：今の紙を保存する先のドライブのファイル
+    const LS_LINK = 'ankimasking.driveFile';         // { id, name, modifiedTime, kind, folder }：今の紙を保存する先のドライブのファイル（kind は 'amk' か 'pdf'）
     const SS_TOKEN = 'ankimasking.driveToken';       // { token, exp }：読み込み直しのたびにログインの窓を出さない
 
     const entries = document.querySelectorAll('.drive-only');
@@ -114,14 +114,25 @@
         return (await c.json()).id;
     }
 
-    // このサイトが作った作業データの一覧（新しい順）。フォルダから動かされていても出す
+    // このサイトが作った作業データと PDF（編集用）の一覧（新しい順）。フォルダから動かされていても出す。
+    // PDF（編集用）は保存の時に印（appProperties の ankiKind）を付けておき、PDF／画像と見分ける
     async function listFiles() {
         const r = await api('drive/v3/files?' + new URLSearchParams({
             q: "trashed=false and mimeType!='application/vnd.google-apps.folder'",
-            fields: 'files(id,name,modifiedTime)', orderBy: 'modifiedTime desc', spaces: 'drive', pageSize: '200',
+            fields: 'files(id,name,modifiedTime,appProperties)', orderBy: 'modifiedTime desc', spaces: 'drive', pageSize: '200',
         }));
-        return ((await r.json()).files || []).filter(f => /\.amk$/i.test(f.name));
+        return ((await r.json()).files || []).filter(f => /\.amk$/i.test(f.name) || (f.appProperties && f.appProperties.ankiKind === 'pdf'));
     }
+
+    // 形ごとの拡張子・中身の種類・最初に入れる名前（export は PDF／画像）
+    const isPdfBackground = () => !!(typeof currentBackground !== 'undefined' && currentBackground && currentBackground.type === 'pdf');
+    const extFor = (kind) => kind === 'amk' ? '.amk' : kind === 'pdf' ? '.pdf' : (isPdfBackground() ? '.pdf' : '.png');
+    const mimeFor = (kind) => kind === 'amk' ? 'application/octet-stream' : extFor(kind) === '.pdf' ? 'application/pdf' : 'image/png';
+    const defaultName = (kind) => {
+        const base = window.currentFileName;
+        return kind === 'pdf' ? `${base}_編集用` : kind === 'export' ? `${base}_マスキング` : base;
+    };
+    const stripExt = (n) => n.replace(/\.(amk|pdf|png)$/i, '');
 
     async function meta(id) {
         const r = await api(`drive/v3/files/${encodeURIComponent(id)}?fields=id,name,modifiedTime,trashed,size`);
@@ -131,14 +142,14 @@
     }
 
     // 中身が大きい（PDF を丸ごと含む）ので、分けて送れる形（resumable）で送る
-    async function upload(blob, { id, name, parent }) {
+    async function upload(blob, { id, name, parent, mime = 'application/octet-stream', kind }) {
         const params = 'uploadType=resumable&fields=id,name,modifiedTime';
-        const body = id ? {} : { name, parents: parent ? [parent] : undefined, mimeType: 'application/octet-stream' };
+        const body = id ? {} : { name, parents: parent ? [parent] : undefined, mimeType: mime, appProperties: kind ? { ankiKind: kind } : undefined };
         const start = await api(id
             ? `upload/drive/v3/files/${encodeURIComponent(id)}?${params}`
             : `upload/drive/v3/files?${params}`, {
             method: id ? 'PATCH' : 'POST',
-            headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'application/octet-stream' },
+            headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': mime },
             body: JSON.stringify(body),
         });
         const where = start.headers.get('Location');
@@ -147,7 +158,7 @@
         return new Promise((resolve, reject) => {
             const x = new XMLHttpRequest();
             x.open('PUT', where);
-            x.setRequestHeader('Content-Type', 'application/octet-stream');
+            x.setRequestHeader('Content-Type', mime);
             // 送り終えても、ドライブが受け取って返事をするまで少し掛かる（12-15 Rayan様「100% なのに終わらん」）。
             // 送るのを棒の9割に当て、送り終えたら「仕上げ中」にして残りを待つ
             x.upload.onprogress = (e) => {
@@ -206,7 +217,7 @@
     async function download(id, size) {
         const r = await api(`drive/v3/files/${encodeURIComponent(id)}?alt=media`);
         const total = Number(size) || Number(r.headers.get('Content-Length')) || 0;
-        if (!r.body || !total) return r.text();
+        if (!r.body || !total) return r.blob();
         const reader = r.body.getReader();
         const parts = []; let got = 0;
         showProgress('Google ドライブから読み込み中', 0.05);
@@ -216,20 +227,20 @@
             parts.push(value); got += value.length;
             showProgress('Google ドライブから読み込み中', 0.05 + 0.95 * got / total);
         }
-        return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
+        return new Blob(parts);
     }
 
     // --- 今の紙とドライブのファイルの結び付き ---------------------------------------
     function setLink(v) {
         link = v;
         writeJSON(localStorage, LS_LINK, v);
-        const sub = document.getElementById('drive-save-sub');
-        if (sub) sub.textContent = v ? `「${v.name}」に上書き保存します` : '別の端末でも、同じアカウントで続きを開けます';
         const icon = document.querySelector('#current-file-name .material-symbols-outlined');
         if (icon) icon.textContent = v ? 'cloud' : 'description';
+        if (window.refreshOpenPanel) window.refreshOpenPanel();   // 保存メニューの開いているファイルの欄（51-overwrite.js）
     }
-    setLink(link);
     window.driveLinked = () => !!link;
+    window.driveLinkInfo = () => link ? { name: link.name, kind: link.kind || 'amk' } : null;
+    setLink(link);
     // 別のファイルを開いた・新しく作った時は、ドライブのファイルとの結び付きを切る
     ['imageInput', 'projectInput'].forEach(id => {
         const el = document.getElementById(id);
@@ -254,8 +265,9 @@
     }
 
     let busy = false;
-    // mode：'overwrite' は今の紙のドライブのファイルへ上書き、'new' は name で新しく保存
-    async function saveBlob(blob, { mode, name, folder } = {}) {
+    // mode：'overwrite' は今の紙のドライブのファイルへ上書き、'new' は name で新しく保存。
+    // kind は形（'amk'・'pdf'・'export'）。作業データと PDF（編集用）は、保存したファイルが上書きの相手になる
+    async function saveBlob(blob, { mode, name, folder, kind = 'amk' } = {}) {
         if (busy) return 'cancel';
         busy = true;
         const loading = document.getElementById('loading-overlay');
@@ -271,17 +283,19 @@
                 if (!m) {
                     if (!confirm(`「${target.name}」はドライブで見つかりませんでした（消されたか、ゴミ箱に入っています）。\n新しいファイルとして保存しますか？`)) return 'cancel';
                     target = null;
+                    name = stripExt(link.name);
                 } else if (target.modifiedTime && m.modifiedTime && m.modifiedTime > target.modifiedTime) {
                     if (!confirm(`「${m.name}」は、開いた後に別の端末で保存されています。\nこの端末の内容で上書きしますか？`)) return 'cancel';
                 }
             }
+            const mime = mimeFor(kind);
             showProgress('Google ドライブに保存中', 0.05); creep(0.14);
             let saved;
             if (target) {
                 showProgress('Google ドライブに保存中', 0.1); creep(0.14);
-                saved = await upload(blob, { id: target.id });
+                saved = await upload(blob, { id: target.id, mime });
             } else {
-                name = `${(name || window.currentFileName).trim().replace(/\.amk$/i, '')}.amk`;
+                name = `${stripExt((name || defaultName(kind)).trim())}${extFor(kind)}`;
                 // フォルダを探すのと、同じ名前のファイルを探すのを同時にして、待ちを1回にする（12-15 Rayan様「0% の時間が長い」）
                 const [parent, sames] = await Promise.all([
                     folder ? folder.id : folderId(),
@@ -294,18 +308,21 @@
                 showProgress('Google ドライブに保存中', 0.1); creep(0.14);
                 if (same && !confirm(`ドライブに同じ名前の「${name}」があります。上書きしますか？`)) return 'cancel';
                 try {
-                    saved = await upload(blob, same ? { id: same.id } : { name, parent });
+                    saved = await upload(blob, same ? { id: same.id, mime } : { name, parent, mime, kind });
                 } catch (err) {
                     // 覚えていた「暗記マスキング」フォルダが消されていたら、探し直して（無ければ作って）もう一度
                     if (err.code !== 'gone' || folder || same) throw err;
                     folderCache = null;
-                    saved = await upload(blob, { name, parent: await folderId() });
+                    saved = await upload(blob, { name, parent: await folderId(), mime, kind });
                 }
                 if (same) target = same;
+                folder = folder || { id: parent, name: FOLDER_NAME };
             }
-            setLink({ id: saved.id, name: saved.name, modifiedTime: saved.modifiedTime });
-            window.setCurrentFileName(saved.name.replace(/\.amk$/i, ''));   // 新しい名前で保存した時は札も変える
-            if (window.forgetOpenHandle) window.forgetOpenHandle();   // 保存先はドライブになった。パソコンのファイルへは上書きしない
+            if (kind !== 'export') {
+                setLink({ id: saved.id, name: saved.name, modifiedTime: saved.modifiedTime, kind, folder: mode === 'new' ? folder : (link && link.folder) || null });
+                window.setCurrentFileName(stripExt(saved.name).replace(/_編集用$/, ''));   // 新しい名前で保存した時は札も変える
+                if (window.forgetOpenHandle) window.forgetOpenHandle();   // 保存先はドライブになった。パソコンのファイルへは上書きしない
+            }
             if (!account) whoAmI().catch(() => {});
             toast(target ? `ドライブの「${saved.name}」に上書き保存しました` : `ドライブに「${saved.name}」を保存しました`);
             return target ? 'overwrite' : 'new';
@@ -315,54 +332,46 @@
             if (loading) loading.style.display = 'none';
         }
     }
+    const methodOf = (kind) => kind === 'amk' ? 'amk' : kind === 'pdf' ? 'editable_pdf' : 'export';
 
-    // 保存の本体（50-pages.js）から呼ぶ。ドライブのファイルを開いている時だけドライブへ保存する。
-    // 押した時の印（Ctrl+S・保存のメニュー）で先にログインを始めておく（下の click の横取り）
-    // 開く前の「保存する」から呼ぶ（89-newdoc.js）。ドライブのファイルへ上書きし、できたら true
-    window.driveOverwriteNow = async () => {
+    // 上書き保存（保存メニューの上の欄・Ctrl+S・新規作成の前の「保存する」）。ドライブのファイルへ上書きし、できたら true
+    window.driveOverwrite = async () => {
+        if (!link) return false;
+        if (!tokenValid()) requestToken().catch(() => {});   // 押した操作の中で始める（後では窓を出せない）
         try {
-            const blob = new Blob([JSON.stringify(buildProjectData())], { type: 'application/json' });
-            const r = await saveBlob(blob, { mode: 'overwrite' });
+            const kind = link.kind || 'amk';
+            const blob = await window.produceSaveBlob(kind);
+            if (!blob) return false;
+            const r = await saveBlob(blob, { mode: 'overwrite', kind });
             if (r === 'cancel') return false;
-            window.track('save_document', { method: 'amk', drive: 1, overwrite: 1 });
+            window.track('save_document', { method: methodOf(kind), drive: 1, overwrite: r === 'overwrite' ? 1 : 0 });
             return true;
         } catch (err) { explain(err); return false; }
     };
+    window.driveOverwriteNow = window.driveOverwrite;   // 89-newdoc.js
+    // 保存の本体（50-pages.js）から呼ぶ。今は本体を直に押すのは上書き保存だけなので、ドライブの作業データの時だけ
     window.driveSaveIfLinked = async (blob) => {
-        if (!link || window.__saveToDownload) return false;
-        try { return await saveBlob(blob, { mode: 'overwrite' }); }
+        if (!link || (link.kind || 'amk') !== 'amk' || window.__saveToDownload) return false;
+        try { return await saveBlob(blob, { mode: 'overwrite', kind: 'amk' }); }
         catch (err) { explain(err); return 'cancel'; }
     };
-    document.addEventListener('click', (e) => {
-        const t = e.target && e.target.closest && e.target.closest('#btn-save-project-menu, #btn-save-drive-menu');
-        if (!t) return;
-        if (t.id === 'btn-save-project-menu' && (!link || window.__saveToDownload)) return;
-        if (!tokenValid()) requestToken().catch(() => {});   // 失敗は保存の側で拾う
-    }, true);
+    // 保存メニューの下で「Google ドライブ」を選んで形を押した時（53-savemenu.js）
+    window.driveSaveNew = (kind) => openSave(kind, false);
+    // 名前を付けて保存（ドライブのファイルを開いている時）。同じ形で、名前とフォルダを決めて新しく保存する
+    window.driveSaveAs = () => { if (link) openSave(link.kind || 'amk', true); };
 
-    // 保存メニューの「Google ドライブ」：名前を決めて保存する窓を出す（12-15 Rayan様「名前とか、上書きかとか決められん」）
-    const saveItem = document.getElementById('btn-save-drive-menu');
-    if (saveItem) saveItem.addEventListener('click', () => {
-        const menu = document.getElementById('save-dropdown-menu');
-        if (menu) menu.classList.remove('show');
-        if (!currentBackground) { alert('まずは画像かPDFを新規作成で開いてください。'); return; }
-        openSave(window.takeSource ? window.takeSource() : undefined);
-    });
-    async function runSave(mode) {
+    async function runSave() {
         const name = nameInput.value.trim();
-        if (mode === 'new' && !name) { nameInput.focus(); return; }
-        const source = saveSource;
+        if (!name) { nameInput.focus(); return; }
+        const kind = saveKind, folder = saveFolder;
         close();
         if (!tokenValid()) requestToken().catch(() => {});   // 押した操作の中で始める（後では窓を出せない）
-        const loading = document.getElementById('loading-overlay');
-        if (loading) { showProgress('Google ドライブに保存中', 0); creep(0.05); loading.style.display = 'flex'; }
-        await new Promise(r => setTimeout(r, 30));   // 画面を出してから重い処理に入る
         try {
-            const blob = new Blob([JSON.stringify(buildProjectData())], { type: 'application/json' });
-            const r = await saveBlob(blob, { mode, name, folder: mode === 'new' ? saveFolder : null });
-            if (r !== 'cancel') window.track('save_document', { method: 'amk', source, drive: 1, overwrite: r === 'overwrite' ? 1 : 0 });
+            const blob = await window.produceSaveBlob(kind);
+            if (!blob) return;
+            const r = await saveBlob(blob, { mode: 'new', name, folder, kind });
+            if (r !== 'cancel') window.track('save_document', { method: methodOf(kind), drive: 1, overwrite: r === 'overwrite' ? 1 : 0 });
         } catch (err) { explain(err); }
-        finally { hideProgress(); if (loading) loading.style.display = 'none'; }
     }
 
     // --- ドライブから開く（窓） ---------------------------------------------------------
@@ -394,7 +403,7 @@
               '<button type="button" class="link-quiet" id="drive-logout">ログアウト</button></div>' +
             '<div class="drive-label">保存したデータ</div>' +
             '<ul id="drive-list"></ul>' +
-            '<p id="drive-empty">まだありません。保存メニューの「Google ドライブ」から保存できます。</p>' +
+            '<p id="drive-empty">まだありません。保存メニューで「Google ドライブ」を選ぶと保存できます。</p>' +
           '</div>' +
           '<p class="drive-note">このサイトのサーバーには保存しません。<a href="/privacy/" target="_blank" rel="noopener">プライバシーポリシー</a></p>' +
         '</div>';
@@ -405,7 +414,8 @@
     const btnOw = overlay.querySelector('#drive-save-ow');
     const titleEl = overlay.querySelector('#drive-title');
     const leadEl = overlay.querySelector('.drive-lead');
-    let saveSource;
+    let saveKind = 'amk';
+    const extEl = overlay.querySelector('.drive-name-row span');
     let saveFolder = null;   // 選んだ保存先 { id, name }。null は「暗記マスキング」フォルダ（既定）
     const folderLabel = overlay.querySelector('#drive-folder');
     const folderBtn = overlay.querySelector('#drive-folder-change');
@@ -485,8 +495,9 @@
             files.forEach(f => {
                 const li = document.createElement('li');
                 li.dataset.id = f.id;
-                li.innerHTML = '<span class="material-symbols-outlined">data_object</span><span class="drive-name"></span><span class="drive-time"></span>';
-                li.querySelector('.drive-name').textContent = f.name.replace(/\.amk$/i, '');
+                const isPdf = /\.pdf$/i.test(f.name);
+                li.innerHTML = `<span class="material-symbols-outlined">${isPdf ? 'picture_as_pdf' : 'data_object'}</span><span class="drive-name"></span><span class="drive-time"></span>`;
+                li.querySelector('.drive-name').textContent = isPdf ? f.name : stripExt(f.name);
                 li.querySelector('.drive-time').textContent = fmt(f.modifiedTime);
                 if (link && link.id === f.id) li.classList.add('is-current');
                 li.tabIndex = 0;
@@ -500,31 +511,30 @@
         }
     }
 
-    // 保存の窓。今の紙がドライブのファイルなら「上書き保存」と「新しく保存」、そうでなければ「保存」だけ
-    function openSave(source) {
-        saveSource = source;
-        titleEl.textContent = 'Google ドライブに保存';
+    // 保存の窓：名前と保存先のフォルダを決めて、新しく保存する。asCopy は名前を付けて保存
+    function openSave(kind, asCopy) {
+        if (!currentBackground) { alert('まずは画像かPDFを新規作成で開いてください。'); return; }
+        saveKind = kind;
+        titleEl.textContent = asCopy ? '名前を付けて保存' : 'Google ドライブに保存';
         leadEl.style.display = 'none';
         showStep('save');
-        nameInput.value = link ? link.name.replace(/\.amk$/i, '') : window.currentFileName;
-        saveFolder = null;   // 新しく保存する場所は、毎回「暗記マスキング」フォルダから
+        nameInput.value = asCopy ? `${defaultName(kind)}のコピー` : defaultName(kind);
+        if (extEl) extEl.textContent = extFor(kind);
+        // 名前を付けて保存は開いているファイルと同じフォルダ、ほかは「暗記マスキング」フォルダから
+        saveFolder = asCopy && link && link.folder ? link.folder : null;
         showFolder();
-        btnOw.style.display = link ? '' : 'none';
-        btnOw.textContent = '上書き';
-        btnOw.title = link ? `「${link.name}」に上書きします（保存先と名前は変わりません）` : '';
-        btnNew.textContent = link ? '新規保存' : '保存';
-        btnNew.classList.toggle('btn-primary', !link);
+        btnOw.style.display = 'none';
+        btnNew.textContent = '保存';
+        btnNew.classList.add('btn-primary');
         overlay.style.display = 'flex';
-        // 上書きの時は名前を変えないので、名前を触ったら新しく保存の方を目立たせる
-        if (link) btnOw.focus(); else { nameInput.focus(); nameInput.select(); }
+        nameInput.focus(); nameInput.select();
         // ログインがまだならここで始める（押した操作の中なので窓を出せる）
         if (!tokenValid()) requestToken().catch(() => {});
     }
-    btnNew.addEventListener('click', () => runSave('new'));
-    btnOw.addEventListener('click', () => runSave('overwrite'));
+    btnNew.addEventListener('click', () => runSave());
     overlay.querySelector('#drive-cancel').addEventListener('click', () => close());
     nameInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); runSave(link && nameInput.value.trim() === link.name.replace(/\.amk$/i, '') ? 'overwrite' : 'new'); }
+        if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); runSave(); }
     });
 
     function open() {
@@ -568,14 +578,25 @@
         try {
             if (loading) { showProgress('Google ドライブから読み込み中', 0); creep(0.04); loading.style.display = 'flex'; }
             const m = await meta(id);
-            const text = await download(id, m.size);
+            const body = await download(id, m.size);
             hideProgress();
             setLoadingDetail('データを復元中...');
-            const data = JSON.parse(text);
-            window.setCurrentFileName(m.name.replace(/\.amk$/i, ''));
-            await applyProjectData(data);
+            const kind = /\.pdf$/i.test(m.name) ? 'pdf' : 'amk';
+            if (kind === 'pdf') {
+                // PDF（編集用）：中に刻んだ作業データを取り出し、PDF を背景にして開く（50-pages.js と同じ）
+                const buf = await body.arrayBuffer();
+                const embedded = await readEmbeddedProject(buf);
+                if (!embedded) throw new SyntaxError('no project in pdf');
+                const dataURL = 'data:application/pdf;base64,' + bytesToBase64(new Uint8Array(buf));
+                window.setCurrentFileName(stripExt(m.name).replace(/_編集用$/, ''));
+                await applyProjectData({ ...embedded, background: { type: 'pdf', dataURL } });
+            } else {
+                const data = JSON.parse(await body.text());
+                window.setCurrentFileName(stripExt(m.name));
+                await applyProjectData(data);
+            }
             if (window.forgetOpenHandle) window.forgetOpenHandle();   // パソコンのファイルへは上書きしない
-            setLink({ id: m.id, name: m.name, modifiedTime: m.modifiedTime });
+            setLink({ id: m.id, name: m.name, modifiedTime: m.modifiedTime, kind, folder: link && link.id === m.id ? link.folder : null });
             if (window.markDocClean) window.markDocClean();
             await persistBackground();
             scheduleAutosave();

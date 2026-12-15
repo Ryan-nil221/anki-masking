@@ -394,17 +394,18 @@
             const isTyping = e.target.tagName.toLowerCase() === 'input' || e.target.tagName.toLowerCase() === 'textarea' || e.target.isContentEditable || e.target.classList.contains('text-content');
             const cmdOrCtrl = e.metaKey || e.ctrlKey;
 
-            // Ctrl+Shift+S = 名前を付けて保存（上書きできるファイルを開いている時だけ・51-overwrite.js）
-            if (cmdOrCtrl && e.shiftKey && e.key.toLowerCase() === 's' && window.canSaveAs && window.canSaveAs()) {
+            // Ctrl+Shift+S = 名前を付けて保存（ファイルを開いている時だけ。パソコンでもドライブでも・51-overwrite.js）
+            if (cmdOrCtrl && e.shiftKey && e.key.toLowerCase() === 's' && window.hasOpenFile && window.hasOpenFile()) {
                 e.preventDefault();
                 document.getElementById('btn-save-as-menu').click();
                 return;
             }
-            // Ctrl+S = .amk保存（ブラウザのページ保存を抑止）
+            // Ctrl+S = 開いているファイルがあれば上書き保存、無ければ保存メニューの「作業データ」と同じ（ブラウザのページ保存を抑止）
             if (cmdOrCtrl && e.key.toLowerCase() === 's') {
                 e.preventDefault();
                 window.markKeySource();
-                document.getElementById('btn-save-project-menu').click();
+                const open = window.hasOpenFile && window.hasOpenFile();
+                document.getElementById(open ? 'btn-overwrite-save' : 'btn-save-kind-amk').click();
                 return;
             }
             // 文字入力中の Esc は「編集を終えて箱を選んだ状態」に戻す（一般的なテキストボックスと同じ）
