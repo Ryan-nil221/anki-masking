@@ -23,7 +23,7 @@
         const arrow = balloon.querySelector('.fb-arrow');
         if (arrow) {
             const fromRight = (window.innerWidth - r.right - 8);
-            arrow.style.right = Math.max(10, r.width / 2 + Math.max(0, 8 - fromRight) - 6) + 'px';
+            arrow.style.right = (window.innerWidth - (r.left + r.width / 2) - parseFloat(balloon.style.right) - 7) + 'px';   // 三角の先を印の真ん中に（12-27）
         }
         return true;
     }
@@ -37,15 +37,18 @@
     function showBalloon() {
         // 印が隠れている（狭い画面）なら出さない
         if (!btn.offsetParent) return;
+        try { if (localStorage.getItem('ankimasking.feedbackBalloonSeen')) return; } catch (_) {}
+        if (document.getElementById('restore-banner')) return;
         // 使い方の箱が出ている間は待つ。閉じてから出す（09-16 Rayan様）
         const welcome = document.getElementById('welcome-overlay');
         if (welcome && welcome.style.display === 'flex') { setTimeout(showBalloon, 300); return; }
         if (!placeBalloon()) return;
         balloon.classList.add('is-on');
+        try { localStorage.setItem('ankimasking.feedbackBalloonSeen', '1'); } catch (_) {}
         hideTimer = setTimeout(hideBalloon, HIDE_AFTER);
     }
 
-    // 開くたびに毎回出す（09-16 Rayan様。一度消した人にも次から出す）
+    // 出すのは最初の1回だけ（12-27 Rayan様。09-16 の「毎回出す」から変えた）
     setTimeout(showBalloon, SHOW_AFTER);
 
     // どこかを触ったら引っ込める（吹き出しと印の上は除く）

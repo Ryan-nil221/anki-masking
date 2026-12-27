@@ -91,7 +91,7 @@
 
         // 既定は箱の上。入らなければ下へ
         let top = r.top - h - GAP;
-        if (top < c.top + 6) top = r.bottom + GAP;
+        if (top < Math.max(c.top, document.getElementById('app-header').getBoundingClientRect().bottom) + 6) top = r.bottom + GAP;
         bar.style.left = left + 'px';
         bar.style.top = top + 'px';
         if (palette.style.display !== 'none') placePopup(palette, colorBtn);
@@ -133,9 +133,18 @@
     // カーソルを別の色の所へ動かした時も見本を合わせる。位置は変わらないので色だけ。
     document.addEventListener('selectionchange', () => {
         if (bar.style.display === 'none') return;
-        const el = target();
-        if (el) colorBtn.style.background = colorAt(el);
+        colorSoon();
     });
+    // 編集中の色をブラウザに訊くと紙全体を測り直すので、1文字ごとに訊くとスマホで打つのが重くなる。
+    // 打つ手が止まってから1回だけ合わせる（12-26 ラヤンさん）。
+    let colorTimer = 0;
+    function colorSoon() {
+        clearTimeout(colorTimer);
+        colorTimer = setTimeout(() => {
+            const el = target();
+            if (el && bar.style.display !== 'none') colorBtn.style.background = colorAt(el);
+        }, 150);
+    }
 
     // 今の箱の様子を帯に映す
     function reflect(el) {
@@ -143,7 +152,7 @@
         if (document.activeElement !== sizeInput) sizeInput.value = size;
         reflectSpacing(el);
         reflectLine(el);
-        colorBtn.style.background = colorAt(el);
+        if (el.contains(document.activeElement)) colorSoon(); else colorBtn.style.background = colorAt(el);
         const align = el.style.textAlign || 'left';
         alignBtn.querySelector('.material-symbols-outlined').textContent = ALIGN_ICON[align] || ALIGN_ICON.left;
         const vertical = (el.style.writingMode || '').startsWith('vertical');
@@ -167,7 +176,7 @@
         const size = Math.max(10, parseInt(value) || 20);
         sizeInput.value = size;
         if (!el) return;
-        textSizeInput.value = size;          // 左のパネルの数字も合わせる
+        if (!editingTextDef()) textSizeInput.value = size;          // 左のパネルの数字も合わせる
         applyFontSizeKeepBottomLeft(el, size);
         if (!holding) window.saveState();
         place();
@@ -197,7 +206,7 @@
         if (v > 35) v = 35;
         spacingInput.value = v;
         if (!el) return;
-        textSpacingInput.value = v;          // 左のパネルの数字も合わせる
+        if (!editingTextDef()) textSpacingInput.value = v;          // 左のパネルの数字も合わせる
         applyLetterSpacingKeepBottomLeft(el, window.shownToSpacing(v));
         if (!holding) window.saveState();
         place();
@@ -230,7 +239,7 @@
         if (v > window.LINE_SHOWN_MAX) v = window.LINE_SHOWN_MAX;
         lineInput.value = v;
         if (!el) return;
-        lineSpacingInput.value = v;          // 左のパネルの数字も合わせる
+        if (!editingTextDef()) lineSpacingInput.value = v;          // 左のパネルの数字も合わせる
         applyLineSpacingKeepBottomLeft(el, window.shownToLine(v, window.fontSizeOf(el)));
         if (!holding) window.saveState();
         place();
@@ -262,13 +271,13 @@
         more.addEventListener('pointerdown', (e) => {
             e.preventDefault();
             closeAllPopups();
+            window.__barColor = true;   // この箱の色だけを変える
             document.getElementById('custom-color-swatch').click();
         });
         palette.appendChild(more);
     }
 
     function pickColor(color) {
-        if (typeof currentTool !== 'undefined' && currentTool === 'text') toolColors['text'] = color;
         applyColorToSelection(color);
         closeAllPopups();
         place();
@@ -283,7 +292,7 @@
         let left = b.left + b.width / 2 - el.offsetWidth / 2;
         left = Math.max(c.left + 6, Math.min(left, c.right - el.offsetWidth - 6));
         let top = t.top - el.offsetHeight - 6;
-        if (top < c.top + 6) top = t.bottom + 6;
+        if (top < Math.max(c.top, document.getElementById('app-header').getBoundingClientRect().bottom) + 6) top = t.bottom + 6;
         el.style.left = left + 'px';
         el.style.top = top + 'px';
     }

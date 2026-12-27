@@ -18,32 +18,36 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" type="image/png" href="../../favicon.png">
+<link rel="icon" type="image/png" href="/tab.png">
 
 <style>
-  /* /guide/ と同じトークン。トップの style.css は body を固定するため読み込めない */
+  /* 色はトップの道具と同じ（白・黒・灰色だけ。12-27 ラヤンさん「説明のページも合わせる」）。
+     トップの style.css は body を固定するため読み込めないので、ここに持つ */
   :root {
-    --c-bg: #f8fafc; --c-surface: #ffffff; --c-surface-2: #f1f5f9;
-    --c-text: #1f2937; --c-text-strong: #0f172a; --c-text-muted: #64748b;
-    --c-border: #e2e8f0; --c-accent: #2e4486; --c-accent-hover: #24386f;
-    --c-accent-tint: #e6ebf7; --c-on-accent: #ffffff;
-    --r-md: 8px; --r-lg: 14px;
+    color-scheme: light dark;
+    --c-bg: #ffffff; --c-surface: #ffffff; --c-surface-2: #f4f5f7;
+    --c-text: #1c1d20; --c-text-strong: #1c1d20; --c-text-muted: #666970;
+    --c-border: #d6d8de; --c-accent: #1c1d20; --c-fill: #dfe1e7; --c-fill-hover: #d3d5dc;
+    --c-accent-tint: #e9ebef; --c-on-accent: #1c1d20;
+    --r-md: 14px; --r-lg: 18px;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --c-bg: #0f1115; --c-surface: #1f2228; --c-surface-2: #262a31;
-      --c-text: #e5e7eb; --c-text-strong: #f9fafb; --c-text-muted: #9ca3af;
-      --c-border: #333842; --c-accent-tint: #243154;
-      --c-accent: #4a64b8; --c-accent-hover: #5872c6;
+      --c-bg: #141517; --c-surface: #1c1d20; --c-surface-2: #26272b;
+      --c-text: #e4e5e8; --c-text-strong: #ffffff; --c-text-muted: #a3a6ae;
+      --c-border: #3a3c42; --c-accent: #ffffff; --c-fill: #3a3c42; --c-fill-hover: #4a4c53;
+      --c-accent-tint: #2b2d31; --c-on-accent: #ffffff;
     }
+    .site-header .name img { content: url(/a_dark.png); }
   }
   * { box-sizing: border-box; }
+  html { overflow-x: clip; }
   body {
     margin: 0; background: var(--c-bg); color: var(--c-text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Yu Gothic UI", Meiryo, Roboto, sans-serif;
     line-height: 1.85; font-size: 16px; -webkit-text-size-adjust: 100%;
   }
-  a { color: var(--c-accent); }
+  a { color: var(--c-accent); text-underline-offset: 3px; }
   .wrap { max-width: 760px; margin: 0 auto; padding: 0 20px 80px; }
 
   .site-header {
@@ -54,15 +58,16 @@
     max-width: 760px; margin: 0 auto; padding: 6px 20px;
     display: flex; align-items: center; gap: 10px;
   }
-  .site-header img { width: 22px; height: 22px; }
-  .site-header .name { font-weight: 800; font-size: 16px; color: var(--c-text-strong); text-decoration: none; }
+  .site-header .name { display: flex; align-items: center; gap: 8px; color: var(--c-text-strong); }
+  .site-header .name svg { height: 21px; width: auto; display: block; }
+  .site-header .name img { width: auto; height: 21px; }
   .site-header .spacer { flex: 1; }
   .btn-app {
-    background: var(--c-accent); color: var(--c-on-accent); text-decoration: none;
+    background: var(--c-fill); color: var(--c-on-accent); text-decoration: none;
     font-weight: 700; font-size: 13.5px; padding: 6px 16px; border-radius: 999px;
     white-space: nowrap;
   }
-  .btn-app:hover { background: var(--c-accent-hover); }
+  .btn-app:hover { background: var(--c-fill-hover); }
 
   .crumb { font-size: 13.5px; color: var(--c-text-muted); margin: 16px 0 0; }
   .crumb a { text-decoration: none; }
@@ -74,7 +79,7 @@
   .lead { font-size: 17px; color: var(--c-text-muted); margin: 0 0 8px; }
   h2 {
     font-size: 23px; font-weight: 800; color: var(--c-text-strong);
-    margin: 56px 0 14px; padding-bottom: 10px; border-bottom: 2px solid var(--c-border);
+    margin: 56px 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--c-border);
   }
   h3 { font-size: 18px; font-weight: 800; color: var(--c-text-strong); margin: 34px 0 6px; }
   p { margin: 0 0 16px; }
@@ -85,7 +90,7 @@
     margin: 6px 0 30px; margin-left: 50%; transform: translateX(-50%);
     width: min(calc(100vw - 32px), 1220px);
   }
-  .stage { padding: 6% 14% 4%; }
+  .stage { padding: 2% 6%; }
   .shot figcaption {
     margin: 10px 0 0; text-align: center;
     font-size: 13.5px; color: var(--c-text-muted); line-height: 1.6;
@@ -107,13 +112,13 @@
   .demo .cal {
     position: absolute; z-index: 2; white-space: nowrap;
     font-size: 11px; font-size: 1.9cqw; line-height: 1.3; font-weight: 700;
-    color: #2e4486; background: var(--c-surface);
-    border: 1px solid #c5cee6; border-radius: 6px; padding: .3em .6em;
+    color: var(--c-text-strong); background: var(--c-surface);
+    border: 1px solid var(--c-border); border-radius: 99px; padding: .3em .8em;
   }
   /* 左の道具の名前。段が細かいので、字を小さくして各段の高さに収める */
   .demo .cal-t {
     font-size: 11px; font-size: 1.75cqw; line-height: 1.25;
-    padding: .22em .5em; font-weight: 700;
+    padding: .22em .7em; font-weight: 700;
   }
   .demo .cal-lines {
     position: absolute; left: -25%; top: -14%; width: 150%; height: 130%;
@@ -122,12 +127,14 @@
   /* 幅が足りない画面では注釈をたたみ、写真だけを本文幅で見せる */
   @media (max-width: 760px) {
     .shot { margin-left: 0; transform: none; width: auto; }
-    .stage { padding: 0; }
+    .stage { padding: 0; overflow: hidden; border: 1px solid var(--c-border); border-radius: var(--r-lg); }
+    .demo { width: 135%; }
+    .demo img { border: 0; border-radius: 0; }
     .demo .cal, .demo .cal-lines { display: none; }
   }
 
   .demo .cursor {
-    position: absolute; width: 22px; height: 22px; margin: -2px 0 0 -2px;
+    position: absolute; width: clamp(12px, 2.6cqw, 22px); aspect-ratio: 1; margin: -.3% 0 0 -.4%;
     pointer-events: none;
     transition: left .5s cubic-bezier(.4,0,.2,1), top .5s cubic-bezier(.4,0,.2,1);
   }
@@ -177,13 +184,13 @@
 
   .cta { text-align: center; margin: 22px 0 36px; }
   .cta a {
-    display: inline-block; background: var(--c-accent); color: var(--c-on-accent);
+    display: inline-block; background: var(--c-fill); color: var(--c-on-accent);
     text-decoration: none; font-weight: 800; font-size: 17px;
     padding: 15px 36px; border-radius: 999px;
   }
-  .cta a:hover { background: var(--c-accent-hover); }
+  .cta a:hover { background: var(--c-fill-hover); }
   .cta small { display: block; margin-top: 10px; color: var(--c-text-muted); font-size: 13px; }
-  .cta-card { display:block; width:100%; max-width:280px; height:auto; margin:0 auto 18px; border-radius:16px; box-shadow:0 6px 20px rgba(17,24,60,.12); }
+  .cta-card { display:block; width:100%; max-width:280px; height:auto; margin:0 auto 18px; border-radius:18px; border:1px solid var(--c-border); }
 
   ol.steps { list-style: none; padding: 0; margin: 0; counter-reset: s; }
   ol.steps > li {
@@ -192,7 +199,7 @@
   ol.steps > li::before {
     content: counter(s); position: absolute; left: 0; top: 2px;
     width: 34px; height: 34px; border-radius: 50%;
-    background: var(--c-accent); color: var(--c-on-accent);
+    background: var(--c-fill); color: var(--c-on-accent);
     font-weight: 800; font-size: 17px;
     display: flex; align-items: center; justify-content: center;
   }
@@ -211,7 +218,7 @@
   }
   .cmp tbody tr:last-child th, .cmp tbody tr:last-child td { border-bottom: none; }
   .cmp thead th { font-size: 14px; font-weight: 800; background: var(--c-surface-2); color: var(--c-text-muted); }
-  .cmp thead th.ours { background: var(--c-accent); color: var(--c-on-accent); font-size: 15px; }
+  .cmp thead th.ours { background: var(--c-fill); color: var(--c-on-accent); font-size: 15px; }
   .cmp tbody th { width: 22%; font-weight: 700; color: var(--c-text-strong); background: var(--c-surface-2); }
   .cmp td.ours { background: var(--c-accent-tint); color: var(--c-text-strong); font-weight: 600; }
   .cmp td.other { color: var(--c-text-muted); }
@@ -230,8 +237,7 @@
   details p { margin: 12px 0 0; font-size: 15px; }
 
   .note {
-    background: var(--c-accent-tint); border-left: 4px solid var(--c-accent);
-    padding: 14px 18px; border-radius: 0 var(--r-md) var(--r-md) 0; margin: 20px 0;
+    background: var(--c-accent-tint); padding: 16px 20px; border-radius: var(--r-md); margin: 20px 0;
     font-size: 15px;
   }
   .note p:last-child { margin-bottom: 0; }
@@ -255,6 +261,7 @@
     body { font-size: 15.5px; }
   }
 </style>
+
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-Y444L4XDF3"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
@@ -267,8 +274,7 @@
 
 <header class="site-header">
   <div class="inner">
-    <img src="../../favicon.png" alt="">
-    <a href="/" class="name">暗記マスキング</a>
+    <a href="/" class="name" aria-label="暗記マスキング"><svg class="logo-word" viewBox="46 -882 6869 979" aria-hidden="true"><path d="M354 -96V-698C354 -733 326 -761 291 -761H131C96 -761 68 -733 68 -698V-96C68 -61 96 -33 131 -33H291C326 -33 354 -61 354 -96ZM282 -689V-436H140V-689ZM140 -105V-364H282V-105ZM521 75H804C839 75 867 47 867 12V-312C867 -347 839 -375 804 -375H521C486 -375 458 -347 458 -312V12C458 47 486 75 521 75ZM530 3V-123H795V3ZM795 -303V-195H530V-303ZM665 -855C646 -855 629 -839 629 -819V-753H443C423 -753 407 -737 407 -717C407 -697 423 -681 443 -681H899C919 -681 935 -697 935 -717C935 -737 919 -753 899 -753H701V-819C701 -839 685 -855 665 -855ZM843 -630C846 -649 834 -668 814 -672C795 -675 776 -663 772 -643C766 -612 747 -564 729 -533H613C594 -564 575 -612 570 -643C566 -663 547 -675 528 -672C508 -668 495 -649 499 -630C504 -602 517 -566 532 -533H407C387 -533 371 -517 371 -497C371 -477 387 -461 407 -461H937C957 -461 973 -477 973 -497C973 -517 957 -533 937 -533H810C825 -566 838 -602 843 -630ZM1636 48H1827C1862 48 1896 29 1914 -3C1930 -31 1942 -67 1949 -108C1950 -114 1950 -116 1950 -117C1950 -137 1934 -153 1914 -153C1896 -153 1881 -140 1878 -121C1873 -88 1864 -60 1851 -38C1846 -29 1837 -24 1827 -24H1636C1620 -24 1608 -36 1608 -52V-420H1842C1880 -420 1910 -450 1910 -488V-732C1910 -770 1880 -800 1842 -800H1568C1548 -800 1532 -784 1532 -764C1532 -744 1548 -728 1568 -728H1838V-492H1604C1566 -492 1536 -462 1536 -424V-52C1536 3 1581 48 1636 48ZM1143 52H1373C1406 52 1433 25 1433 -8V-165C1433 -198 1406 -225 1373 -225H1143C1110 -225 1083 -198 1083 -165V-8C1083 25 1110 52 1143 52ZM1155 -20V-153H1361V-20ZM1124 -320H1386C1406 -320 1422 -336 1422 -356C1422 -376 1406 -392 1386 -392H1124C1104 -392 1088 -376 1088 -356C1088 -336 1104 -320 1124 -320ZM1124 -487H1386C1406 -487 1422 -503 1422 -523C1422 -543 1406 -559 1386 -559H1124C1104 -559 1088 -543 1088 -523C1088 -503 1104 -487 1124 -487ZM1064 -655H1436C1456 -655 1472 -671 1472 -691C1472 -711 1456 -727 1436 -727H1291V-816C1291 -836 1275 -852 1255 -852C1235 -852 1219 -836 1219 -816V-727H1064C1044 -727 1028 -711 1028 -691C1028 -671 1044 -655 1064 -655ZM2599 -33C2619 -33 2635 -49 2635 -69C2635 -75 2633 -80 2631 -85C2610 -130 2580 -175 2544 -217C2683 -296 2788 -403 2863 -545C2870 -557 2874 -574 2874 -588C2874 -638 2833 -680 2782 -680H2128C2108 -680 2092 -664 2092 -644C2092 -624 2108 -608 2128 -608H2782C2798 -608 2807 -592 2800 -579C2727 -442 2630 -345 2492 -271C2448 -313 2398 -349 2347 -374C2342 -377 2336 -379 2330 -379C2310 -379 2294 -363 2294 -343C2294 -328 2302 -316 2314 -310C2420 -257 2518 -157 2566 -54C2571 -42 2584 -33 2599 -33ZM3150 -29C3154 -29 3158 -30 3161 -31C3322 -84 3456 -167 3559 -279C3654 -217 3729 -144 3797 -49C3803 -40 3814 -34 3826 -34C3846 -34 3862 -50 3862 -70C3862 -78 3860 -85 3855 -91C3784 -190 3704 -268 3606 -334C3660 -403 3704 -482 3738 -569C3742 -579 3744 -592 3744 -602C3744 -653 3703 -694 3652 -694H3216C3196 -694 3180 -678 3180 -658C3180 -638 3196 -622 3216 -622H3652C3666 -622 3675 -608 3670 -595C3576 -350 3398 -184 3139 -100C3124 -95 3114 -82 3114 -65C3114 -45 3130 -29 3150 -29ZM4509 13C4530 13 4547 -5 4545 -26L4525 -253H4855C4875 -253 4891 -269 4891 -289C4891 -309 4875 -325 4855 -325H4519L4503 -514H4781C4801 -514 4817 -530 4817 -550C4817 -570 4801 -586 4781 -586H4496L4483 -740C4481 -759 4466 -773 4447 -773C4426 -773 4409 -755 4411 -734L4424 -586H4168C4148 -586 4132 -570 4132 -550C4132 -530 4148 -514 4168 -514H4430L4447 -325H4099C4079 -325 4063 -309 4063 -289C4063 -269 4079 -253 4099 -253H4453L4473 -20C4475 -1 4490 13 4509 13ZM5185 -39C5186 -39 5187 -40 5189 -40C5505 -68 5710 -213 5818 -486C5820 -490 5821 -495 5821 -500C5821 -520 5805 -536 5785 -536C5770 -536 5756 -526 5751 -512C5653 -265 5472 -138 5182 -111C5163 -110 5149 -94 5149 -75C5149 -56 5165 -39 5185 -39ZM5411 -526C5431 -526 5447 -542 5447 -562C5447 -574 5441 -584 5432 -591C5373 -635 5278 -671 5191 -683C5189 -684 5187 -684 5185 -684C5165 -684 5149 -668 5149 -648C5149 -630 5163 -614 5181 -612C5258 -601 5338 -571 5389 -533C5395 -528 5403 -526 5411 -526ZM6160 1C6162 1 6165 0 6167 0C6466 -52 6690 -303 6730 -629C6732 -643 6730 -657 6726 -670C6744 -672 6759 -687 6759 -706C6759 -713 6757 -719 6754 -725L6685 -842C6679 -853 6667 -860 6654 -860C6634 -860 6618 -844 6618 -824C6618 -817 6620 -811 6623 -806L6670 -726C6660 -730 6650 -731 6639 -731H6362C6327 -731 6295 -711 6279 -680C6231 -581 6175 -517 6089 -458C6079 -451 6072 -440 6072 -428C6072 -408 6088 -392 6108 -392C6116 -392 6123 -394 6129 -398C6225 -463 6291 -539 6344 -648C6348 -655 6354 -659 6362 -659H6639C6651 -659 6660 -649 6659 -637C6623 -344 6422 -117 6154 -71C6137 -68 6124 -53 6124 -35C6124 -15 6140 1 6160 1ZM6857 -670C6877 -670 6893 -686 6893 -706C6893 -713 6892 -720 6888 -725L6819 -842C6813 -853 6801 -860 6788 -860C6768 -860 6752 -844 6752 -824C6752 -818 6754 -811 6757 -806L6826 -688C6832 -678 6844 -670 6857 -670Z" fill="currentColor" stroke="currentColor" stroke-width="40" stroke-linejoin="round"/></svg><img src="/a.png" width="167" height="160" alt=""></a>
     <span class="spacer"></span>
     <a href="/" class="btn-app">アプリを開く</a>
   </div>
@@ -289,7 +295,7 @@
   <figure class="shot">
    <div class="stage">
     <div class="demo">
-      <img src="screenshot.jpg" width="1564" height="784" fetchpriority="high"
+      <img src="screenshot.jpg" width="2240" height="1216" fetchpriority="high"
            alt="暗記マスキングで、理科の課題プリントのPDFに書き込んだ画面。答えの欄に赤いテキストで光合成・葉緑体・道管と入力し、提出日を赤いペンで丸く囲み、まとめの一文に黄色の蛍光ペンを引いている。最後の答えは黒く塗って隠している。">
     </div>
    </div>

@@ -174,6 +174,7 @@
                     window.setCurrentFileName(projectData.fileName);
                     await applyProjectData(projectData);
                     if (window.restoreOpenHandle) await window.restoreOpenHandle();   // 開いていたファイルへの上書きも戻す（51-overwrite.js）
+                    if (window.restoreDriveLink) window.restoreDriveLink();   // ドライブのファイルへの上書きも戻す（52-drive.js）
                 } catch (err) {
                     console.error(err);
                     alert("前回データの復元に失敗しました。");
@@ -183,6 +184,7 @@
 
             document.getElementById('restore-no').addEventListener('click', async () => {
                 bar.remove();
+                if (window.forgetDriveLink) window.forgetDriveLink();
                 try { await idbDel('session'); await idbDel('background'); if (window.discardOpenHandle) await window.discardOpenHandle(); }
                 catch (err) { console.error(err); }
             });

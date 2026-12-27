@@ -290,6 +290,24 @@
         let currentBackground = null;
 
         const toolColors = { text: '#ef4444', highlight: '#ffff00', pen: '#ef4444', shape: '#ef4444' };
+        // これから置くテキストの設定（12-27 太郎さん）。左のテキストの設定で変えた時だけ変わり、置いた箱を直しても変わらない。
+        // spacing・line は欄に出す数字。size は、自分で決めるまでは紙の大きさから決まる（null）。
+        const TEXT_DEF_KEY = 'ankimasking.textDefaults';
+        const textDef = { size: null, autoSize: 20, spacing: 5, line: 5, align: 'left', dir: 'horizontal-tb', bold: false, underline: false, strikeThrough: false };
+        try {
+            const d = JSON.parse(localStorage.getItem(TEXT_DEF_KEY) || '{}'), num = (v, a, b) => typeof v === 'number' && v >= a && v <= b;
+            if (num(d.size, 10, 999)) textDef.size = d.size;
+            if (num(d.spacing, 0, 35)) textDef.spacing = d.spacing;
+            if (num(d.line, 0, 20)) textDef.line = d.line;
+            if (['left', 'center', 'right'].includes(d.align)) textDef.align = d.align;
+            if (['horizontal-tb', 'vertical-rl'].includes(d.dir)) textDef.dir = d.dir;
+            ['bold', 'underline', 'strikeThrough'].forEach(k => { textDef[k] = d[k] === true; });
+            if (/^#[0-9a-f]{6}$/i.test(d.color || '')) toolColors.text = d.color;
+        } catch (_) {}
+        const textDefSize = () => textDef.size || textDef.autoSize;
+        const saveTextDef = () => { try { const { autoSize, ...d } = textDef; localStorage.setItem(TEXT_DEF_KEY, JSON.stringify({ ...d, color: toolColors.text })); } catch (_) {} };
+        // テキストの道具を選んでいる間、左の設定は「これから置く箱」のもの。置いてある箱には触らない
+        const editingTextDef = () => currentTool === 'text';
         
         // 【改修】図形のデフォルトの太さを2pxに変更
         const toolWidths = { pen: 15, eraser: 30, mask: 15, shape: 2, highlight: 20 };

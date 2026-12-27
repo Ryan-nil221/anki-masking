@@ -168,28 +168,21 @@
             box-shadow: var(--sh-sm);
             position: relative; /* ツールチップ(::after)の基準にする */
         }
-        .btn:hover { background-color: var(--c-surface-2); border-color: var(--c-border-strong); }
         .btn:active { transform: scale(0.97); }
         /* 押せないボタンは薄く表示して「効かない/もう戻れない」を区別できるようにする */
         .btn:disabled { opacity: 0.4; cursor: default; box-shadow: none; transform: none; }
-        .btn:disabled:hover { background-color: var(--c-surface); border-color: var(--c-border-input); }
         .btn-icon { padding: 6px 10px; }
 
         .btn-primary { background-color: var(--c-accent); color: var(--c-on-accent); border-color: var(--c-accent); }
-        .btn-primary:hover { background-color: var(--c-accent-hover); border-color: var(--c-accent-hover); color: var(--c-on-accent); }
 
         .btn-success { background-color: var(--c-success); color: var(--c-on-accent); border-color: var(--c-success); }
-        .btn-success:hover { background-color: var(--c-success-hover); border-color: var(--c-success-hover); color: var(--c-on-accent); }
 
         .btn-danger { color: var(--c-danger); border-color: var(--c-danger-border); background-color: var(--c-danger-bg); }
-        .btn-danger:hover { background-color: var(--c-danger-hover-bg); border-color: var(--c-danger-hover-border); }
 
         .btn-project { background-color: var(--c-project-bg); color: var(--c-project-text); border-color: var(--c-project-border); }
-        .btn-project:hover { background-color: var(--c-project-hover-bg); border-color: var(--c-project-hover-border); }
 
         /* ゴーストボタン（枠・背景なし。旧インラインstyleを共通化） */
         .btn-ghost { border-color: transparent; background-color: transparent; box-shadow: none; }
-        .btn-ghost:hover { background-color: var(--c-surface-3); border-color: transparent; }
 
         .custom-file-upload { display: inline-flex; cursor: pointer; }
         #imageInput, #projectInput { display: none; }
@@ -219,7 +212,6 @@
             font-weight: 600; color: var(--c-text); display: flex; align-items: center; gap: 8px;
             transition: 0.2s;
         }
-        .dropdown-menu li:hover { background-color: var(--c-surface-3); color: var(--c-accent); }
         /* 保存メニューの名前と説明（10-16 Rayan様・新規作成の確認の窓と揃える） */
         .dropdown-menu li .menu-text { display: flex; flex-direction: column; gap: 2px; }
         .dropdown-menu li .menu-text small { font-size: 11px; font-weight: 500; line-height: 1.4; color: var(--c-text-muted); }
@@ -265,7 +257,6 @@
             white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s;
             transform: translate(-50%, 5px); z-index: 5000;
         }
-        .tool-switch label:hover::after { opacity: 1; transform: translate(-50%, 0); }
         /* 押した後もカーソルが動かないと :hover が外れず、説明が画面に貼り付いたまま残る。
            押した時点で JS が .no-tip を付け、離れた時に外す（08-07 修正） */
         .no-tip::after { opacity: 0 !important; }
@@ -277,9 +268,7 @@
            他の設定行は左揃えだが、この行はスイッチ1つだけなので中央のほうが座りが良い */
         #prop-mask-reveal { justify-content: center; }
         .toggle input:checked + .toggle-icon { color: var(--c-accent); }
-        .toggle:hover { background: var(--c-surface-3); }
         /* .btn のツールチップも表示する（従来はホバー時の opacity ルールが無く出ていなかった） */
-        .btn[data-tip]:hover::after { opacity: 1; transform: translate(-50%, 0); }
         /* ヘッダー内のボタンは上に出すと画面外に切れるため下向きに表示する */
         header .btn[data-tip]::after { top: calc(100% + 8px); }
         /* 画面の右端に寄っているボタンは、中央揃えだと説明がはみ出す。右端を揃えて左へ伸ばす */
@@ -287,9 +276,6 @@
         #btn-guide::after, #btn-header-menu::after {
             left: auto; right: 0; transform: translate(0, 5px);
         }
-        #floating-bottom-right .btn[data-tip]:hover::after,
-        #btn-guide:hover::after, #btn-header-menu:hover::after { transform: translate(0, 0); }
-        .tool-switch label:hover { background-color: var(--c-surface-3); color: var(--c-text); }
         .tool-switch input[type="radio"] { display: none; }
         .tool-switch input[type="radio"]:checked + label {
             background-color: var(--c-accent); color: var(--c-on-accent); box-shadow: 0 4px 10px var(--c-accent-weak);
@@ -313,23 +299,18 @@
         .prop-group:first-child, .prop-group.is-first { border-left: none; padding-left: 0; }
 
         .slider-label { color: var(--c-text-muted); position: relative; cursor: help; }
-        .slider-label:hover { color: var(--c-text); }
         /* 自前で描いた印。周りのアイコン（フォント）と縦位置と大きさを揃える */
         .icon-svg { display: inline-flex; align-items: center; }
         .icon-svg svg { display: block; }
-        .slider-label:hover::after { opacity: 1; transform: translateY(0); }
 
         .mini-switch { display: inline-flex; background: var(--c-surface-3); border-radius: var(--r-lg); padding: 2px; box-shadow: inset 0 1px 3px rgba(0,0,0,0.1); border: 1px solid var(--c-border); }
         .mini-switch label { display: flex; justify-content: center; align-items: center; width: 32px; height: 32px; cursor: pointer; border-radius: var(--r-md); color: var(--c-text-muted); transition: 0.2s; position: relative;}
         .mini-switch label .material-symbols-outlined { font-size: 20px; }
-        .mini-switch label:hover { color: var(--c-text-strong); }
-        .mini-switch label:hover::after { opacity: 1; transform: translateY(0); }
         .mini-switch input[type="radio"] { display: none; }
         .mini-switch input[type="radio"]:checked + label { background: var(--c-surface); color: var(--c-accent); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
 
         .color-palette { display: flex; gap: 6px; align-items: center; }
         .swatch { width: 22px; height: 22px; border-radius: 50%; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.1); transition: 0.15s; }
-        .swatch:hover { transform: scale(1.15); }
         .swatch.active { outline: 2px solid var(--c-accent); outline-offset: 2px; transform: scale(1.15); }
         .swatch.custom-swatch { background: conic-gradient(red, yellow, lime, aqua, blue, magenta, red); }
 
@@ -338,11 +319,9 @@
         .combo-input::-webkit-inner-spin-button, .combo-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 
         .combo-dropdown-btn { border: none; background: var(--c-surface-2); cursor: pointer; padding: 0 4px; border-left: 1px solid var(--c-border-input); height: 100%; color: var(--c-text-muted); }
-        .combo-dropdown-btn:hover { background: var(--c-surface-3); }
 
         .combo-list { position: absolute; top: calc(100% + 4px); left: 0; background: var(--c-surface); border: 1px solid var(--c-border); box-shadow: var(--sh-lg); list-style: none; padding: 5px; margin: 0; display: none; flex-direction: column; max-height: 200px; overflow-y: auto; z-index: 2000; width: 100%; border-radius: var(--r-lg); box-sizing: border-box; }
         .combo-list li { padding: 8px 5px; cursor: pointer; font-size: 13px; text-align: center; border-radius: var(--r-sm); font-weight: 600; color: var(--c-text); }
-        .combo-list li:hover { background: var(--c-accent-tint); color: var(--c-accent); }
 
         .number-input { height: 32px; border: 1px solid var(--c-border-input); border-radius: var(--r-md); padding: 0 5px; font-size: 13px; background-color: var(--c-surface); color: var(--c-text); text-align: center; font-weight: 600; width: 45px; }
 
@@ -363,14 +342,12 @@
             box-shadow: var(--sh-md); color: var(--c-text-muted); cursor: pointer; z-index: 3000;
             display: flex; justify-content: center; align-items: center; transition: all 0.2s ease;
         }
-        #btn-focus-mode:hover { background: var(--c-surface-3); color: var(--c-text); transform: scale(1.05); }
 
         /* --- メインワークスペース --- */
         #main-area { flex-grow: 1; display: flex; position: relative; overflow: hidden; }
         
         #pdf-sidebar { width: 220px; height: 100%; background: var(--c-surface); border-right: 1px solid var(--c-border); overflow-y: auto; display: none; flex-direction: column; align-items: center; padding: 20px 0; z-index: 10; box-shadow: 2px 0 8px rgba(0,0,0,0.02); }
         .pdf-thumb { width: 80%; background: var(--c-surface); margin-bottom: 20px; border: 2px solid transparent; border-radius: var(--r-lg); cursor: pointer; box-shadow: var(--sh-md); transition: 0.2s; display: flex; flex-direction: column; align-items: center; padding-bottom: 8px; overflow: hidden; flex-shrink: 0; min-height: 100px; }
-        .pdf-thumb:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(0,0,0,0.15); }
         .pdf-thumb.active { border-color: var(--c-accent); box-shadow: 0 0 0 3px var(--c-accent-weak); }
         .pdf-thumb canvas { width: 100%; height: auto; border-bottom: 1px solid var(--c-border); margin-bottom: 8px; object-fit: contain; background: #ffffff; }
         .pdf-thumb span { font-size: 12px; font-weight: 700; color: var(--c-text-sub); }
@@ -438,9 +415,7 @@
             color: var(--c-accent); font-weight: 700; text-decoration: underline;
             text-underline-offset: 3px;
         }
-        .link-btn:hover { color: var(--c-accent-hover); }
         .link-quiet { color: var(--c-text-muted); text-decoration: underline; text-underline-offset: 3px; }
-        .link-quiet:hover { color: var(--c-text-sub); }
 
         /* --- 探す窓（ヘッダー直下・右端揃え。中身の並びは Chrome の Ctrl+F と同じ） --- */
         #find-bar { top: 20px; right: 25px; gap: 4px; padding: 5px 7px; }
@@ -789,7 +764,6 @@
             flex: 1; padding: 0; border: none; background: transparent;
             border-radius: 2px; cursor: pointer; position: relative;
         }
-        .tb-stepper button:hover { background: var(--c-surface-3); }
         .tb-stepper button::before {
             content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
             border-left: 3px solid transparent; border-right: 3px solid transparent;
@@ -821,7 +795,6 @@
             border-radius: var(--r-sm); cursor: pointer; text-align: center;
             font-size: 13px; font-weight: 600; font-family: inherit; color: var(--c-text);
         }
-        .tb-num-item:hover { background: var(--c-accent-tint); color: var(--c-accent); }
         .tb-num-item.is-now { color: var(--c-accent); background: var(--c-accent-tint); }
 
         /* 太字・下線・取り消し線の3つ。飾りのボタンを押すと出る。 */
@@ -842,7 +815,6 @@
             width: 22px; height: 22px; padding: 0; border-radius: 50%;
             border: 1px solid rgba(0, 0, 0, 0.15); cursor: pointer;
         }
-        .tb-swatch:hover { transform: scale(1.12); }
         .tb-swatch-more {
             background: conic-gradient(red, yellow, lime, aqua, blue, magenta, red);
         }
@@ -1042,7 +1014,6 @@
             border: 1.5px solid var(--c-border); background: var(--c-surface);
             color: var(--c-text-sub); font: inherit; font-size: 13.5px; cursor: pointer;
         }
-        .fb-kind:hover { border-color: var(--c-text-muted); }
         .fb-kind.is-on {
             border-color: var(--c-accent); color: var(--c-accent); font-weight: 700;
             background: color-mix(in srgb, var(--c-accent) 10%, transparent);
@@ -1067,7 +1038,6 @@
             background: var(--c-accent); color: #fff;
             font: inherit; font-weight: 700; font-size: 14px; cursor: pointer;
         }
-        #fb-send:hover { filter: brightness(0.94); }
 
         /* 送った後。窓の中身をこれ1枚に差し替える */
         #fb-done { display: none; padding: 26px 0 18px; text-align: center;
@@ -1099,8 +1069,7 @@
             text-align: left; padding: 12px 14px; border-radius: var(--r-md, 10px); cursor: pointer;
             border: 1px solid var(--c-border, #d6d9e0); background: var(--c-surface); color: var(--c-text-strong);
             font: inherit;
-        }
-        #newdoc-card .nd-choice:hover, #newdoc-card .nd-choice:focus-visible { border-color: var(--c-accent); outline: none; }
+        } #newdoc-card .nd-choice:focus-visible { border-color: var(--c-accent); outline: none; }
         #newdoc-card .nd-choice .material-symbols-outlined { grid-row: span 2; font-size: 26px; color: var(--c-accent); }
         #newdoc-card .nd-choice b { font-size: 14.5px; }
         #newdoc-card .nd-rec { margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; vertical-align: 2px; background: var(--c-accent); color: var(--c-on-accent); }
@@ -1323,18 +1292,8 @@
             /* タップ後に出っぱなしになるツールチップを出さない */
             .tool-switch label::after, .btn[data-tip]::after, .slider-label[data-tip]::after { display: none !important; }
             /* タップ後の「押されたまま」に見える表示を止める。選択中の色が2つに見える等 */
-            .swatch:hover { transform: none; }
             .swatch.active { transform: scale(1.15); }
-            .btn:hover { background-color: var(--c-surface); border-color: var(--c-border-input); }
-            .btn-primary:hover { background-color: var(--c-accent); border-color: var(--c-accent); }
-            .btn-success:hover { background-color: var(--c-success); border-color: var(--c-success); }
-            .btn-danger:hover { background-color: var(--c-danger-bg); border-color: var(--c-danger-border); }
-            .btn-project:hover { background-color: var(--c-project-bg); border-color: var(--c-project-border); }
-            .btn-ghost:hover { background-color: transparent; border-color: transparent; }
-            .tool-switch label:hover { background-color: transparent; color: var(--c-text-muted); }
             .tool-switch input[type="radio"]:checked + label { background-color: var(--c-accent); color: var(--c-on-accent); }
-            #btn-focus-mode:hover { background: var(--c-glass); color: var(--c-text-muted); transform: none; }
-            .pdf-thumb:hover { transform: none; box-shadow: var(--sh-md); }
         }
 
         /* --- ノッチ・ホームインジケータを避ける（PCでは env() が全て0で無効） --- */
@@ -1460,8 +1419,6 @@
         body:not(.compact-ui) .tool-switch .btn[data-tip]::after {
             top: 50%; left: calc(100% + 10px); transform: translate(5px, -50%);
         }
-        body:not(.compact-ui) .tool-switch label:hover::after,
-        body:not(.compact-ui) .tool-switch .btn[data-tip]:hover::after { transform: translate(0, -50%); }
         /* 設定行はツールバーの右へ、縦に積んで開く。
            絶対配置にして、開いてもツールバー自体が動かないようにする（押し間違い防止）。
            縦の位置は「今選んでいるツールのアイコンの真横」（08-06・Rayan様の指示）。
@@ -1610,16 +1567,13 @@
         .floating-ui .btn-icon { border-color: var(--c-border-input) !important; }
         #page-navigation input { background: var(--c-surface-3) !important; border-color: transparent !important; border-radius: var(--r-sm) !important; }
         .pdf-page { box-shadow: 0 0 0 1px #e6e9f0, 0 10px 30px -18px rgba(30,45,90,.25) !important; border-radius: 0 !important; }
-        .dropdown-menu li:hover { color: var(--c-text-strong) !important; }
         .dropdown-menu li .menu-rec, #newdoc-card .nd-rec { background: var(--c-accent-tint) !important; color: var(--c-accent) !important; }
         .overlay { background: rgba(15,26,51,.4) !important; }
         input[type=range] { accent-color: var(--c-accent); }
         .btn-ghost, .btn-icon.btn-ghost, .tool-switch .btn-icon { background: transparent !important; border-color: transparent !important; }
-        .tool-switch .btn-icon:hover, .btn-ghost:hover { background: var(--c-surface-3) !important; }
         /* データを開く：紺のアイコン＋細い紺の枠（10-25 Rayan様） */
         .btn-project { border-radius: 999px !important; border: 1px solid var(--c-accent) !important; padding-left: 16px !important; padding-right: 18px !important; }
         .btn-project .material-symbols-outlined { color: var(--c-accent) !important; }
-        .btn-project:hover { background: var(--c-accent-tint) !important; border-color: var(--c-accent) !important; }
         .material-symbols-outlined.icon-filled { font-variation-settings: 'FILL' 1, 'wght' 500, 'opsz' 24 !important; }
         .btn-danger, .btn-danger.btn-ghost, .tool-switch .btn-danger { color: var(--c-danger) !important; }
         /* 紙の上の文字は元の書体のまま（書き出しも同じ書体で描くので、画面だけ変えるとずれる） */
@@ -1648,8 +1602,7 @@
         .tb-stepper button:first-child::before { transform: translate(-50%, calc(-50% + 4px)) rotate(-135deg); }
         .tb-stepper button:last-child::before { transform: translate(-50%, calc(-50% - 4px)) rotate(45deg); }
         /* 倍率の数字は打ち込める。欄の枠は出さず、乗せた時と打っている間だけ薄い地を敷く */
-        #zoom-text { cursor: text; border-radius: var(--r-xs); padding: 2px 0; outline: none; }
-        #zoom-text:hover, #zoom-text:focus { background: var(--c-surface-3); }
+        #zoom-text { cursor: text; border-radius: var(--r-xs); padding: 2px 0; outline: none; } #zoom-text:focus { background: var(--c-surface-3); }
         /* 文字入りのボタン：IBM Plex Sans JP は字が約1px上に乗るので、文字を1px下げ、アイコンはその分だけ戻す（10-25 Rayan様） */
         .btn:not(.btn-icon) { padding-top: 9px; padding-bottom: 7px; }
         .btn:not(.btn-icon) > .material-symbols-outlined { margin-top: -1px; margin-bottom: 1px; }
@@ -1664,7 +1617,6 @@
             box-shadow: 0 2px 8px rgba(20, 30, 60, 0.12); font: 600 13.5px 'IBM Plex Sans JP', 'IBM Plex Sans', sans-serif;
             white-space: nowrap; cursor: pointer;
         }
-        #merge-pill:hover { background: var(--c-surface-2); }
         #merge-pill .material-symbols-outlined { font-size: 19px; }
         /* 結合した物を選んでいる時は、1つの物として実線の枠1つにし、1つずつのつまみは出さない */
         #multi-sel-box.merged { border: 1.5px solid var(--c-accent); }
@@ -1682,13 +1634,14 @@
            iPhone は縮めた画面で大きくぼかした影を描くと、影の外側の端に細い黒い線が出る
            （11-15 Rayan様。道具の帯・ページ送り・学習モードの丸の右と下に線が出ていた） */
         html.phone-desktop {
-            --sh-md: 0 0 0 1px #eef0f4, 0 2px 6px rgba(30,45,90,.14);
-            --sh-lg: 0 0 0 1px #eef0f4, 0 2px 8px rgba(30,45,90,.16);
+            /* 影を小さくしても、影の届く端に線が残った（12-26 ラヤンさんの写真）。外へはみ出す影をやめ、内側の細い縁だけにする */
+            --sh-md: inset 0 0 0 1px #d9dde6;
+            --sh-lg: inset 0 0 0 1px #d9dde6;
         }
         @media (prefers-color-scheme: dark) {
             html.phone-desktop {
-                --sh-md: 0 2px 6px rgba(0,0,0,0.45);
-                --sh-lg: 0 2px 8px rgba(0,0,0,0.5);
+                --sh-md: inset 0 0 0 1px #3a4150;
+                --sh-lg: inset 0 0 0 1px #3a4150;
             }
         }
 
@@ -1720,7 +1673,6 @@
         #drive-close { position: absolute; top: 10px; right: 10px; }
         /* 閉じるの説明は下に出す。上に出すと窓の外にはみ出して切れる（12-15 Rayan様） */
         #drive-close[data-tip]::after { top: calc(100% + 6px); left: auto; right: 0; transform: translate(0, -4px); }
-        #drive-close[data-tip]:hover::after { transform: translate(0, 0); }
         #drive-card h2 { margin: 0 0 6px; font-size: 21px; font-weight: 700; color: var(--c-text-strong); }
         #drive-card .drive-lead { margin: 0 0 18px; font-size: 13.5px; line-height: 1.7; color: var(--c-text-sub); }
         #drive-card .drive-note { margin: 16px 0 0; font-size: 12px; line-height: 1.6; color: var(--c-text-muted); }
@@ -1737,7 +1689,6 @@
             background: var(--c-surface); color: var(--c-text-strong);
             font: inherit; font-weight: 700; font-size: 14.5px; cursor: pointer;
         }
-        .drive-login:hover { border-color: var(--c-text-muted); }
         .drive-g {
             width: 18px; height: 18px; flex: 0 0 auto;
             background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23EA4335' d='M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z'/%3E%3Cpath fill='%234285F4' d='M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z'/%3E%3Cpath fill='%23FBBC05' d='M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z'/%3E%3Cpath fill='%2334A853' d='M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z'/%3E%3C/svg%3E") center / contain no-repeat;
@@ -1753,12 +1704,10 @@
         }
         #drive-list:empty { display: none; }
         #drive-list li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; font-size: 14px; color: var(--c-text-strong); cursor: pointer; }
-        #drive-list li + li { border-top: 1px solid var(--c-border); }
-        #drive-list li:hover, #drive-list li:focus-visible { background: var(--c-accent-tint, rgba(59,130,246,.08)); outline: none; }
+        #drive-list li + li { border-top: 1px solid var(--c-border); } #drive-list li:focus-visible { background: var(--c-accent-tint, rgba(59,130,246,.08)); outline: none; }
         #drive-list li .material-symbols-outlined { font-size: 20px; color: var(--c-accent); }
         #drive-list li.is-current .drive-name::after { content: '開いています'; margin-left: 8px; font-size: 11px; font-weight: 700; color: var(--c-accent); }
         #drive-list li.drive-wait { cursor: default; color: var(--c-text-muted); justify-content: center; }
-        #drive-list li.drive-wait:hover { background: none; }
         .drive-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .drive-time { flex: 0 0 auto; font-size: 12px; color: var(--c-text-muted); }
         .drive-name-row { display: flex; align-items: center; gap: 6px; margin: 0 0 16px; }
@@ -1779,14 +1728,12 @@
             flex: 0 0 auto; padding: 4px 12px; border-radius: var(--r-md); border: 1px solid var(--c-border);
             background: var(--c-surface); color: var(--c-text); font: inherit; font-size: 13px; cursor: pointer;
         }
-        #drive-folder-change:hover { border-color: var(--c-text-muted); }
         .drive-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
         .drive-foot .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         #drive-empty { display: none; margin: 0; padding: 18px 12px; text-align: center; font-size: 13px; line-height: 1.7; color: var(--c-text-muted); border: 1.5px dashed var(--c-border); border-radius: var(--r-md); }
 
         /* 保存メニューの上の段：開いているファイルの札と2つのボタン（11-28 Rayan様・案C） */
         #save-dropdown-menu li.save-file-row { cursor: default; padding-bottom: 4px; }
-        #save-dropdown-menu li.save-file-row:hover, #save-dropdown-menu li.save-btn-row:hover, #save-dropdown-menu li.save-head:hover { background: none; color: inherit; }
         #save-dropdown-menu li.save-btn-row { display: flex; gap: 8px; padding: 6px 12px 12px; cursor: default; }
         #save-dropdown-menu li.save-btn-row[style*="none"] { display: none; }
         .save-act {
@@ -1794,15 +1741,12 @@
             border-radius: 19px; border: 1px solid var(--c-accent); background: var(--c-surface); color: var(--c-accent);
             font: 600 13.5px 'IBM Plex Sans JP', 'IBM Plex Sans', sans-serif; cursor: pointer; white-space: nowrap;
         }
-        .save-act:hover { background: var(--c-surface-2); }
         .save-act.save-act-primary { background: var(--c-accent); color: var(--c-on-accent); }
-        .save-act.save-act-primary:hover { filter: brightness(1.08); }
         .save-act .material-symbols-outlined { font-size: 19px; }
         #save-dropdown-menu li.save-head { padding: 6px 14px 2px; font-size: 11px; font-weight: 700; color: var(--c-text-muted); letter-spacing: .04em; cursor: default; }
         /* 保存先の切り替え（このパソコン／Google ドライブ・12-15 ラヤンさん・53-savemenu.js） */
         .dropdown-menu li.save-place { display: flex; gap: 0; margin: 4px 12px 6px; padding: 3px; border-radius: 999px; background: var(--c-surface-2); cursor: default; }
         .dropdown-menu li.save-place[style*="none"] { display: none; }
-        .dropdown-menu li.save-place:hover { background: var(--c-surface-2); color: inherit; }
         .drive-seg { display: flex; padding: 3px; margin: 0 0 16px; border-radius: 999px; background: var(--c-surface-2); }
         .save-place button, .drive-seg button {
             flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; height: 34px; padding: 0 8px; overflow: hidden;

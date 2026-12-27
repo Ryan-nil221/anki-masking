@@ -1,0 +1,270 @@
+/* 見た目の見本（12-26 ラヤンさん）：無地の背景・すりガラス・伸びて移る白い印。明るい暗いの設定によらず1種類 */
+:root{color-scheme:light;
+/* ★色はここだけで決める（12-27 太郎さん「全部そろえる」）：面＝--w 白・字とアイコン＝--k 黒・薄い字＝--k2・線＝--line・選んでいる所＝--on・画面の背景＝--bg。部品ごとに別の白・黒・灰色を書き足さない */
+--w:#fff;--k:#1c1d20;--k2:#666970;--line:#d6d8de;--on:#dfe1e7;--bg:#e9ebef;
+--c-canvas:var(--bg)!important;--c-body-bg:var(--bg)!important;--c-surface:var(--w)!important;--c-surface-2:var(--on)!important;--c-surface-3:var(--on)!important;--c-glass:var(--w)!important;--c-glass-border:var(--line)!important;
+--c-text:var(--k)!important;--c-text-strong:var(--k)!important;--c-text-sub:var(--k)!important;--c-text-muted:var(--k2)!important;--c-on-accent:var(--w)!important;
+--c-border:var(--line)!important;--c-border-input:var(--line)!important;--c-border-strong:var(--line)!important;
+--c-accent:var(--k)!important;--c-accent-hover:var(--k)!important;--c-accent-weak:rgba(28,29,32,.16)!important;--c-accent-tint:var(--on)!important;--c-success:var(--k)!important;--c-success-hover:var(--k)!important;
+--c-danger:#d9342b!important;--c-project-text:var(--k)!important;--c-project-hover-bg:var(--on)!important;--c-tooltip-bg:var(--k)!important;
+--rail:var(--w);--pane:var(--w);--rim:inset 0 0 0 1px var(--line),0 1px 2px rgba(20,22,30,.06),0 8px 24px rgba(20,22,30,.10);--hh:76px}
+body,button,label,input,p,li,h1,span:not(.material-symbols-outlined){font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','IBM Plex Sans JP',sans-serif}
+#app-header{position:relative;z-index:3000}
+#app-header,#floating-bottom-right,#btn-focus-mode{background:var(--pane)!important;box-shadow:var(--rim)!important;border:0!important;}
+#app-header h1{font-weight:700!important}
+#app-header .v-divider{opacity:0}
+#app-header .btn{font-weight:600!important;border:0!important;transition:transform .18s cubic-bezier(.3,1.4,.5,1),background-color .15s}
+#app-header .btn:active{transform:scale(.95)!important}
+#app-header .btn-icon,#floating-bottom-right .btn-icon{background:transparent!important}
+#app-header .btn-project{background:rgba(28,29,32,.07)!important}
+#app-header .btn-project .material-symbols-outlined{color:var(--k)!important}
+#floating-bottom-right{border-radius:24px!important}
+#floating-bottom-right .btn{border:0!important}
+#btn-focus-mode{color:var(--k)!important}
+#workspace{box-shadow:0 1px 2px rgba(20,22,30,.06),0 14px 44px rgba(20,22,30,.13)!important}
+/* 道具の帯 */
+#floating-tools-container .tool-switch{position:relative;background:var(--rail)!important;border-radius:27px!important;padding:7px!important;gap:3px!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 12px 32px rgba(20,22,30,.26)!important;}
+#floating-tools-container .tool-switch>label,#floating-tools-container .tool-switch>.btn{position:relative;z-index:2;width:44px!important;height:44px!important;padding:0!important;border-radius:22px!important;color:#f4f4f6!important;background:transparent!important;border:0!important;display:flex;align-items:center;justify-content:center;transition:none!important;box-shadow:none!important}
+#floating-tools-container .tool-switch>label .material-symbols-outlined,#floating-tools-container .tool-switch>.btn .material-symbols-outlined{font-size:23px!important;transition:transform .2s cubic-bezier(.3,1.5,.5,1)}
+#floating-tools-container .tool-switch>label:active .material-symbols-outlined,#floating-tools-container .tool-switch>.btn:active .material-symbols-outlined{transform:scale(.84)}
+#floating-tools-container .tool-switch>.btn-danger{color:#ff8f86!important}
+#floating-tools-container .tool-switch>label.on-blob{color:var(--k)!important}
+body:not(.compact-ui) #floating-tools-container .tool-divider{background:rgba(255,255,255,.2)!important;margin:4px auto!important}
+.look-blob{position:absolute;z-index:1;left:0;top:0;background:#fff;border-radius:22px;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+/* 設定の板：選んでいる道具の白とつながる */
+#look-drop{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;display:none;z-index:1}
+#look-drop svg{position:absolute;left:0;top:0;overflow:visible}
+#look-drop b{position:absolute;left:0;top:0;box-shadow:0 14px 38px rgba(20,22,30,.22)}
+#floating-tools-container.look-open .tool-switch{z-index:0}
+body:not(.compact-ui) #floating-properties{left:calc(100% + 10px)!important;border-radius:18px!important;padding:12px!important;gap:9px!important;max-width:182px!important;background:#fff!important;box-shadow:0 0 0 .5px rgba(20,22,30,.10),0 14px 38px rgba(20,22,30,.24)!important;z-index:2;transition:top .26s cubic-bezier(.3,.9,.3,1)}
+body:not(.compact-ui) #floating-properties .prop-group:not(.is-first){padding-top:9px!important}
+#floating-properties.look-in>.prop-group{animation:lookFade .18s ease-out both}
+@keyframes lookFade{from{opacity:.25}to{opacity:1}}
+/* 最初の画面 */
+#empty-hint-box{border:0!important;border-radius:32px!important;background:var(--pane)!important;box-shadow:var(--rim)!important}
+#workspace-outer.drag-over #empty-hint-box{background:#fff!important}
+#empty-hint-icon{opacity:1!important;font-size:56px!important;color:var(--k)!important}
+#empty-hint-line{font-size:22px!important;color:var(--k)!important}
+#empty-hint-pick{margin-top:8px!important}
+@media (prefers-reduced-motion:reduce){#floating-properties.look-in,#floating-properties.look-in>.prop-group{animation:none}}
+#floating-tools-container.look-open .look-blob{box-shadow:none}
+html.phone-desktop #empty-hint-box{width:400px!important;max-width:400px!important;box-sizing:border-box!important}
+html.phone-desktop #empty-hint{transform:translateX(14px)}
+/* 指の端末：すりガラスは PC と同じ（12-26 ラヤンさん。一度外したら「すりガラスじゃない」）。外へはみ出す影だけやめる（iPhone で影の端に黒い線が出る） */
+html{touch-action:manipulation}
+@media (pointer:coarse){
+:root{--rim:inset 0 0 0 1px var(--line)}
+#floating-tools-container .tool-switch{box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)!important}
+#workspace{box-shadow:0 1px 6px rgba(20,22,30,.14)!important}
+}
+html.phone-desktop{--sh-md:inset 0 0 0 1px var(--line)!important;--sh-lg:inset 0 0 0 1px var(--line)!important}
+/* 12-26 ラヤンさん「ツールバーだけ黒で統一感が無い・真っ黒なボタンも嫌・もっとすりガラス・Apple を見習って」：
+   浮く物を全部同じ明るいガラスにする。黒い面は使わず、強弱は白の濃さだけで付ける。選んでいる物は白いつまみ（Apple の切り替えと同じ） */
+:root{--glass:var(--w);
+--glassrim:0 0 0 1px var(--line);
+--glassout:0 6px 22px rgba(20,22,30,.12);
+--pill:var(--w);--pillrim:inset 0 0 0 1px var(--line)}
+#app-header,#floating-bottom-right,#btn-focus-mode,#floating-top-left,#text-toolbar,#floating-tools-container .tool-switch{background:var(--glass)!important;box-shadow:var(--glassrim),var(--glassout)!important;border:0!important;}
+#floating-top-left,#text-toolbar{border-radius:22px!important}
+#text-toolbar button:not(#tb-color),#text-toolbar .tb-num,#page-navigation input,#floating-top-left .btn-icon{background:var(--w)!important;border-color:var(--line)!important}
+#floating-tools-container .tool-switch>label,#floating-tools-container .tool-switch>.btn{color:var(--k)!important}
+#floating-tools-container .tool-switch>label.on-blob{color:var(--k)!important}
+#floating-tools-container .tool-switch>.btn-danger{color:#d9342b!important}
+body:not(.compact-ui) #floating-tools-container .tool-divider{background:var(--line)!important}
+.look-blob{box-shadow:0 0 0 .5px rgba(20,22,30,.10),0 2px 6px rgba(20,22,30,.16)}
+#floating-tools-container.look-open .look-blob{box-shadow:none}
+#app-header .btn-primary,#app-header .btn-success{background:var(--pill)!important;color:var(--k)!important;box-shadow:var(--pillrim)!important}
+#app-header .btn-project{background:var(--w)!important;box-shadow:var(--pillrim)!important}
+.dropdown-menu li .menu-rec,#newdoc-card .nd-rec{background:var(--on)!important;color:var(--k)!important}
+.save-act.save-act-primary{background:var(--on)!important;color:var(--k)!important}
+@media (pointer:coarse){#app-header,#floating-bottom-right,#btn-focus-mode,#floating-top-left,#text-toolbar,#floating-tools-container .tool-switch{box-shadow:var(--glassrim),inset 0 0 0 1px var(--line)!important}}
+/* 12-26 ラヤンさん「すりガラスすぎて文字が見にくい」：白を濃く・ぼかしを強く・字を濃く */
+#current-file-name,#zoom-text,#app-header .btn,#page-navigation{color:var(--k)!important}
+#current-file-name{font-weight:600}
+/* 設定の白い面は #look-drop が描く。板は中身だけ（12-27） */
+body:not(.compact-ui) #floating-properties{background:transparent!important;box-shadow:none!important;transition:none!important}
+#floating-tools-container.look-drop-on .look-blob{box-shadow:none}
+#floating-tools-container.look-drop-on .tool-switch{z-index:0}
+/* 横に並んだ切り替えの白いピル（look.js が動かす） */
+.look-seg{position:relative!important;isolation:isolate}
+.look-pill{position:absolute;left:0;top:0;z-index:0;background:#fff;border-radius:999px;pointer-events:none;opacity:0;box-shadow:0 0 0 .5px rgba(20,22,30,.08),0 1px 3px rgba(20,22,30,.16)}
+.mini-switch>.look-pill{border-radius:var(--r-md)}
+.look-seg>button,.look-seg>label{position:relative;z-index:1}
+.look-seg>button.is-on,.look-seg>input:checked+label{background:transparent!important;box-shadow:none!important}
+/* 上のヘッダーは浮かせず、画面の上にくっつける（12-27 ラヤンさん「独立してなくていい」）。紙は下をくぐらせない（目次・検索の窓が裏に隠れていた） */
+#app-header{margin:0!important;border-radius:0!important;background:var(--w)!important;border:0!important;border-bottom:1px solid var(--line)!important;box-shadow:none!important;}
+#find-bar{background:var(--glass)!important;box-shadow:var(--glassrim),var(--glassout)!important;border:0!important;border-radius:22px!important;}
+#floating-tools-container .tool-switch>label .material-symbols-outlined{transition:color .16s,transform .28s cubic-bezier(.32,.72,0,1)}
+body:not(.compact-ui) #floating-properties>.prop-group{transform:translateY(calc(var(--ride,0px) + var(--slip,0px)))}
+/* アイコンは設定が開いても動かさない（12-27 太郎さん「右に動くのが嫌」）。代わりに設定の板を帯のすぐ横へ寄せ、白い出っ張りの真ん中をアイコンに合わせる */
+body:not(.compact-ui) #floating-properties{left:calc(100% + 1px)!important}
+/* 絵柄そのものの偏りを直す（墨の中心を実測。12-27） */
+label[for=tool-highlight] .material-symbols-outlined{translate:0 -2px}   /* 下の太い線が重いので、外枠の真ん中より上げて見た目の重心を合わせる */
+label[for=tool-shape] .material-symbols-outlined{translate:0 -1px}   /* 下の四角と丸が重い */
+label[for=tool-pen] .material-symbols-outlined{translate:.4px 0}
+#btn-duplicate .material-symbols-outlined{translate:.5px 0}
+#btn-focus-mode .material-symbols-outlined{translate:0 .4px}
+/* ===== ホバー：静かな灰（12-27 太郎さん「全部統一」）。乗せたら黒6%を重ねるだけ。灰＝乗せた所、白＝選んでいる所。大きさ・影・枠は変えない。部品ごとの :hover は書き足さない ===== */
+@property --look-hov{syntax:'<number>';inherits:false;initial-value:0}
+#look-tag{position:fixed;left:0;top:0;z-index:2147483000;max-width:280px;padding:5px 10px;border-radius:9px;background:var(--k);color:#fff;font:600 12px/1.45 -apple-system,BlinkMacSystemFont,'Hiragino Sans','IBM Plex Sans JP',sans-serif;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .12s ease-out,visibility 0s .12s}
+#look-tag.is-on{opacity:1;visibility:visible;transition:opacity .12s ease-out}
+@media (hover:hover) and (pointer:fine){
+:is(#z#z#z,.btn,.tool-switch>label,.dropdown-menu li,.save-act,.look-seg>button,.look-seg>label,.toggle,#btn-focus-mode,#zoom-text,.combo-dropdown-btn,.combo-list li,.tb-stepper button,.tb-num-item,#text-toolbar button,.fb-kind,#fb-send,.nd-choice,#drive-list li,.drive-login,#drive-folder-change,#merge-pill,#mask-flag,.pdf-thumb,.link-btn,.link-quiet):not(.swatch,.tb-swatch,.save-place,.save-head,.save-file-row,.save-btn-row,.menu-sep,.drive-wait){
+  --look-ink:20,22,30;background-image:linear-gradient(rgba(var(--look-ink),var(--look-hov)) 0 0)!important;transition:--look-hov .18s ease-out,transform .12s ease-out,color .15s ease-out,opacity .15s!important}
+:is(#z#z#z,.btn,.tool-switch>label,.dropdown-menu li,.save-act,.look-seg>button,.look-seg>label,.toggle,#btn-focus-mode,#zoom-text,.combo-dropdown-btn,.combo-list li,.tb-stepper button,.tb-num-item,#text-toolbar button,.fb-kind,#fb-send,.nd-choice,#drive-list li,.drive-login,#drive-folder-change,#merge-pill,#mask-flag,.pdf-thumb,.link-btn,.link-quiet):hover:not(:disabled,.is-disabled,.is-on,.on-blob){--look-hov:.06;transition-duration:.12s!important}
+:is(#z#z#z,input:checked)+label:hover{--look-hov:0!important}
+:is(#z#z#z,.overlay .btn-primary,#fb-send){--look-ink:255,255,255}
+:is(#z#z#z,.overlay .btn-primary,#fb-send):hover:not(:disabled){--look-hov:.16}
+:is(#z#z#z,.btn:not(:disabled),.save-act,.fb-kind,#fb-send,.nd-choice,#btn-focus-mode,.drive-login,#drive-folder-change,#text-toolbar button):active{transform:scale(.97)!important}
+.link-btn,.link-quiet,#zoom-text{border-radius:7px}
+.swatch,.tb-swatch{transition:box-shadow .15s ease-out!important}
+:is(#z#z#z,.swatch:not(.active),.tb-swatch):hover{box-shadow:inset 0 0 0 2.5px rgba(20,22,30,.28)!important}
+}
+
+/* 選んでいる色の印：丸は大きくせず、細い黒い輪だけ。PC は丸を18pxにして（間隔は前と同じ）輪が隣に触れないようにする（12-27 太郎さんが4案から「1」） */
+.swatch.active{transform:none!important;outline:2px solid var(--k)!important;outline-offset:2px!important}
+body:not(.compact-ui) #floating-properties .swatch{width:18px!important;height:18px!important;margin:2px!important}
+#newdoc-card{position:relative}
+/* 道具の帯は上のヘッダーと同じ色。選んでいる道具の丸・出っ張り・設定の板は同じ白で、縁の細い線と薄い影で見分ける。アイコンは色を出さず全部黒（12-27 太郎さん） */
+#floating-tools-container .tool-switch{background:var(--w)!important;}
+/* テキストの設定：今どれになっているか（12-27） */
+#floating-properties .btn-icon.is-on{background-color:var(--on)!important;color:var(--k)!important}
+/* 元の画面に残っていた別の色を、上の決まりにそろえる（12-27） */
+.overlay,#welcome-overlay,#feedback-overlay,#drive-overlay,#newdoc-overlay{background-color:rgba(28,29,32,.4)!important}
+#app-header,#floating-tools-container .tool-switch,#floating-bottom-right,#btn-focus-mode,#floating-top-left,#text-toolbar,#find-bar,.overlay{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#app-header .btn .material-symbols-outlined,#current-file-name .material-symbols-outlined{color:var(--k)!important}
+#welcome-box .demo .cal{color:var(--k);border-color:var(--line)}
+#welcome-box .cal-lines g{stroke:var(--k)}
+#drive-card a{color:var(--k);text-decoration:underline;text-underline-offset:2px}
+.fb-kind.is-on{background:var(--on)!important}
+/* ★線と影はここだけで決める（12-27 太郎さん「アウトラインにするか影にするか全部統一」）
+   浮く物（帯・設定の板・メニュー・画面の真ん中のカード・知らせ）＝細い線＋同じ影1つ（--lift）
+   部品の中の物（ボタン・入力欄・つまみ・サムネイル・紙）＝細い線だけ（--edge）。影は付けない
+   黒い面（説明の吹き出し・送るボタン）＝線も影も無し。指の端末は影を出さず線だけ（iPhone で影の端に黒い線が残る） */
+:root{--edge:0 0 0 1px var(--line);--edge-in:inset 0 0 0 1px var(--line);--shade:0 8px 24px rgba(20,22,30,.14);--lift:var(--edge),var(--shade);
+--sh-sm:none!important;--sh-panel:none!important;--sh-md:var(--lift)!important;--sh-lg:var(--lift)!important}
+@media (pointer:coarse){:root{--shade:0 0 0 0 transparent;--lift:var(--edge-in)}}
+:is(#q#q,#floating-bottom-right,#btn-focus-mode,#floating-top-left,#text-toolbar,#find-bar,#tb-palette,.combo-list,#floating-tools-container .tool-switch,#save-dropdown-menu,.dropdown-menu,#feedback-card,#drive-card,#newdoc-card,#welcome-box,#restore-banner,#merge-pill,#empty-hint-box){border:0!important;box-shadow:var(--lift)!important}
+#look-drop b{box-shadow:var(--shade)}
+#floating-tools-container .look-blob,.look-seg .look-pill{box-shadow:var(--edge-in)!important}
+#floating-tools-container.look-drop-on .look-blob,#floating-tools-container.look-open .look-blob{box-shadow:none!important}
+.mini-switch,#feedback-balloon,#save-toast,#pdf-sidebar{box-shadow:none!important}
+#pdf-sidebar{border-right-color:var(--line)!important}
+.pdf-thumb{border:0!important;box-shadow:var(--edge)!important}
+.pdf-thumb.active{box-shadow:0 0 0 2px var(--k)!important}
+.pdf-page,#workspace:not(:has(.pdf-page)){box-shadow:var(--edge)!important}
+#workspace:has(.pdf-page){box-shadow:none!important}
+
+/* 題字と印（12-27 ラヤンさん：機械彫刻の「太め」）。線の絵は logo_svg.py が作り、build.py が入れる。字は currentColor */
+#app-header h1{line-height:0}
+#app-header .logo-word{height:19.5px;width:auto;display:block}
+#app-header .logo-mark{height:20px;width:auto;display:block;flex:none;color:var(--c-text-strong)}
+#app-header h1 .logo-txt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:1000px){#app-header .logo-word{height:17px}#app-header .logo-mark{height:18px}#app-header .header-brand{gap:6px}}
+
+/* スマホの横向き（12-27 太郎さん）：拡大縮小の帯が左右いっぱいに伸びて紙を隠していた。中身の幅だけにして右下へ置く。
+   道具の帯と横に並ぶ時は同じ段、ぶつかる時（bottom-stacked）だけ1段上。目のボタンは左の同じ高さ */
+body.compact-ui.compact-ui #floating-bottom-right{left:auto;right:calc(12px + env(safe-area-inset-right,0px));flex-wrap:nowrap}
+body.compact-ui.compact-ui #btn-focus-mode{left:calc(12px + env(safe-area-inset-left,0px))}
+body.compact-ui:not(.bottom-stacked):not(#z) #floating-bottom-right{bottom:calc(13px + env(safe-area-inset-bottom,0px))}
+body.compact-ui:not(.bottom-stacked):not(#z) #btn-focus-mode{bottom:calc(17px + env(safe-area-inset-bottom,0px))}
+body.compact-ui.bottom-stacked:not(#z) #floating-bottom-right{bottom:calc(var(--tools-h,58px) + 20px + env(safe-area-inset-bottom,0px))}
+body.compact-ui.bottom-stacked:not(#z) #btn-focus-mode{bottom:calc(var(--tools-h,58px) + 24px + env(safe-area-inset-bottom,0px))}
+@media(min-width:540px){body.compact-ui.bottom-stacked:not(#z) #btn-focus-mode{bottom:calc(17px + env(safe-area-inset-bottom,0px))}}
+/* 横向きの道具の設定も、いっぱいに伸ばさず中身の幅にする。色の間を少し詰めて1段に収める */
+@media (orientation:landscape) and (max-height:500px){
+body.compact-ui.compact-ui #floating-properties{width:max-content;max-width:calc(100% - 12px)}
+body.compact-ui #floating-properties .color-palette{gap:4px!important}
+body.compact-ui #floating-properties .swatch{margin-left:7px!important;margin-right:7px!important}}
+
+/* ヘッダーのボタン（12-27 ラヤンさん「次に押す1つだけ薄い灰色」）：何も開いていない＝新規作成、開いた後＝保存、復元の知らせが出ている間＝復元する。
+   データを開く・ドライブ・破棄は枠なし */
+#app-header .btn-project,#restore-banner #restore-no{background:transparent!important;box-shadow:none!important;border-color:transparent!important}
+#app-header .btn-project{padding-left:10px!important;padding-right:10px!important}
+body:not(.has-doc,:has(#restore-banner)) #app-header .btn-primary.custom-file-upload,
+body.has-doc:not(:has(#restore-banner)) #app-header #btn-save-menu,
+#restore-banner #restore-yes{background:var(--on)!important;color:var(--k)!important;box-shadow:none!important;border-color:transparent!important}
+/* 復元の知らせ：ヘッダーにかぶせず、すぐ下に1行で出す（--hdr-b は look.js が測る）。保存などのメニューより下の重なりにする。
+   出ている間は問い合わせの吹き出しを出さない（重なるため） */
+#restore-banner{top:calc(var(--hdr-b,61px) + 12px)!important;width:max-content;max-width:calc(100% - 24px)!important;box-sizing:border-box;z-index:999!important}
+#restore-banner .btn{white-space:nowrap;flex:none;border-radius:99px!important;padding:8px 18px!important}
+#restore-banner .material-symbols-outlined{flex:none}
+body:has(#restore-banner) #feedback-balloon{display:none!important}
+
+/* iPhone で浮く部品の右と下に黒い線が残る（11-15〜12-27 ラヤンさんの写真）。影を内側だけにしても残ったので、影でなく
+   「部品が1枚の層として重なる時の、層の端」の線と見た（PC の WebKit では出ない）。層を自分から作るのをやめ、部品の形に1px内側で切り抜いて端を見せない。
+   切り抜きで外の1pxが消えるので、縁は内側へ2px引いて1px見せる */
+@media (hover:none){
+#floating-top-left,#floating-bottom-right,#floating-tools-container .tool-switch,#btn-focus-mode{transform:none!important;-webkit-backface-visibility:visible!important;backface-visibility:visible!important}
+:is(#q#q,#floating-top-left,#floating-bottom-right,#btn-focus-mode){-webkit-clip-path:inset(1px round 99px);clip-path:inset(1px round 99px);border-radius:99px!important;box-shadow:inset 0 0 0 2px var(--line)!important}
+}
+
+/* 問い合わせの吹き出し（12-27 ラヤンさん）：復元の知らせと同じ白い面に細い線、1行。上の三角は残す。出すのは最初の1回だけ（build.py が 88-feedback.js を直す） */
+#feedback-balloon{background:var(--w)!important;color:var(--k)!important;border:1px solid var(--line);border-radius:16px!important;padding:10px 16px!important;font-size:14px!important;box-shadow:none!important}
+#feedback-balloon b{font-weight:500!important}
+#feedback-balloon .fb-arrow{background:var(--w)!important;border:solid var(--line);border-width:1px 0 0 1px;top:-7px!important;border-radius:2px 0 0 0;box-sizing:border-box}
+
+/* 最初の案内（12-27 ラヤンさん）。中身は welcome.html、動きは welcome.js。本物の画面の写真（wel/shoot.mjs で撮る）に黒塗りを重ね、外れる所だけを動かす */
+#welcome-box{width:min(720px,calc(100% - 32px))!important;border-radius:28px!important;padding:26px 30px 14px!important}
+#welcome-title,#welcome-lead,#wl-how{word-break:keep-all;overflow-wrap:anywhere}
+#welcome-box #welcome-title{font-size:23px;margin:0 0 4px;padding:0 36px}
+#welcome-box #welcome-lead{display:block;font-size:14.5px;line-height:1.7;margin:0 auto 16px;color:var(--k2)}
+#wl-demo{position:relative;border-radius:16px;overflow:hidden;box-shadow:0 0 0 1px var(--line);background:var(--bg);user-select:none;-webkit-user-select:none}
+.wl-scr{position:relative;width:100%}.wl-ph{display:none}
+.wl-scr img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.wl-m{position:absolute;background:#000;border-radius:2px;cursor:pointer;transition:background-color .25s}
+.wl-m.open{background-color:transparent}   /* 透明度で消すと別の層になり、iPhone でその端が指の丸の中に白い線で出た（12-27） */
+.wl-cur{position:absolute;left:0;top:0;width:24px;height:24px;margin:-3px 0 0 -5px;opacity:0;pointer-events:none;transition:transform .5s cubic-bezier(.4,0,.2,1),opacity .15s}
+.wl-cur.show{opacity:1}.wl-cur circle{display:none}
+@media (hover:none){.wl-cur{width:38px;height:38px;margin:-19px 0 0 -19px}.wl-cur circle{display:block}.wl-cur path{display:none}}
+#wl-how{margin:14px 0 0;display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:500;line-height:1.5;color:var(--k)}
+#welcome-box #welcome-foot{margin-top:4px;display:flex;flex-direction:column;align-items:center;gap:2px}
+#welcome-box #welcome-never{min-height:40px;font-size:13px;color:var(--k2)}
+/* スマホの縦（620 の幅を縮めて出す）：縮んでも読める大きさにする */
+html.phone-desktop .wl-pc{display:none}html.phone-desktop .wl-ph{display:block}
+html.phone-desktop #welcome-box{width:calc(100% - 28px)!important;padding:28px 22px 10px!important}
+html.phone-desktop #welcome-box #welcome-title{font-size:25px;padding:0 30px}
+html.phone-desktop #welcome-box #welcome-lead{font-size:18px;margin-bottom:16px}
+html.phone-desktop #wl-how{font-size:19px;margin-top:16px}
+html.phone-desktop #welcome-box #welcome-never{min-height:54px;font-size:17px}
+@media (max-width:600px){.wl-pc{display:none}.wl-ph{display:block}#welcome-box{padding:22px 16px 8px!important}#welcome-box #welcome-title{font-size:18px}#welcome-box #welcome-lead{font-size:13px;margin-bottom:12px}}
+@media (min-width:601px) and (min-height:541px) and (max-height:700px){html:not(.phone-desktop) #welcome-box{width:min(600px,calc(100% - 32px))!important;padding:18px 24px 8px!important}html:not(.phone-desktop) #welcome-box #welcome-lead{margin-bottom:10px}html:not(.phone-desktop) #wl-how{margin-top:10px}html:not(.phone-desktop) #welcome-box #welcome-foot{margin-top:2px;gap:0}}
+/* 背の低い画面（スマホの横向き）：左に画面、右に説明とボタン */
+@media (max-height:540px){#welcome-box{width:min(780px,calc(100% - 24px))!important;padding:14px 18px 14px!important;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);column-gap:18px;align-items:center}
+.wl-text{grid-column:1/-1}#welcome-box #welcome-title{font-size:17px;margin-bottom:10px}#welcome-box #welcome-lead{display:none}
+#wl-how{margin:0;font-size:14px}#welcome-box #welcome-foot{margin-top:8px}}
+@media (hover:none){.wl-cur{width:5.6%;height:auto;aspect-ratio:1;margin:-2.8% 0 0 -2.8%}}
+.wl-touch{display:none}@media (hover:none){.wl-touch{display:inline}.wl-mouse{display:none}}
+@media (max-height:540px){#welcome-box{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);padding:12px 18px!important}#welcome-box #welcome-title{margin-bottom:8px}}
+
+
+/* ===== ダークモード（12-27 ラヤンさん）：端末の外観がダークの時だけ。色の名前は明るい時と同じで、値だけをここで差し替える。紙（#workspace）の上は明るい時の色のまま（選択の枠やつまみが白い紙で見えなくなるため） ===== */
+@media (prefers-color-scheme:dark){
+:root{color-scheme:dark;--w:#232428;--k:#f1f2f4;--k2:#a3a6ae;--line:#3f4249;--on:#3d4047;--bg:#131416;
+--c-accent-weak:rgba(241,242,244,.2)!important;--c-danger:#ff7167!important;--c-danger-bg:#3a2222!important;--c-danger-border:#5c3330!important;--c-danger-hover-bg:#4a2826!important;--shade:0 8px 24px rgba(0,0,0,.5)}
+#workspace{color-scheme:light;color:#1c1d20;--w:#fff;--k:#1c1d20;--k2:#666970;--line:#d6d8de;--on:#dfe1e7;--c-surface:#fff;--c-surface-2:#dfe1e7;--c-surface-3:#dfe1e7;--c-text:#1c1d20;--c-text-strong:#1c1d20;--c-text-sub:#1c1d20;--c-text-muted:#666970;--c-border:#d6d8de;--c-border-input:#d6d8de;--c-border-strong:#d6d8de;--c-accent:#1c1d20;--c-accent-hover:#1c1d20;--c-accent-tint:#dfe1e7;--c-accent-weak:rgba(28,29,32,.16);--c-on-accent:#fff;--c-danger:#d9342b}
+#app-header .logo-mark{content:url(a_dark.png)}   /* 明るい字に、隠した所だけ暗い灰 */
+.look-blob{background:#50545d}
+#floating-tools-container.look-drop-on .look-blob,#floating-tools-container.look-open .look-blob{background:var(--w)}
+::placeholder{color:#92969f!important;opacity:1}
+.look-pill{background:#5b5f68}
+#look-tag{color:#1c1d20}
+#floating-tools-container .tool-switch>.btn-danger{color:var(--c-danger)!important}
+#newdoc-card .nd-danger{color:var(--c-danger)}
+#workspace-outer.drag-over #empty-hint-box{background:var(--on)!important}
+.overlay,#welcome-overlay,#feedback-overlay,#drive-overlay,#newdoc-overlay{background-color:rgba(0,0,0,.6)!important}
+#fb-send,#save-toast{color:var(--w)!important}
+:is(#z#z,.swatch,.tb-swatch){box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)!important}   /* 黒い丸が暗い板に溶けないように */
+#text-toolbar #tb-color{border-color:rgba(255,255,255,.4)!important}
+}
+@media (prefers-color-scheme:dark) and (pointer:coarse){:root{--shade:0 0 0 0 transparent}}
+@media (prefers-color-scheme:dark) and (hover:hover) and (pointer:fine){
+:is(#z#z#z,.btn,.tool-switch>label,.dropdown-menu li,.save-act,.look-seg>button,.look-seg>label,.toggle,#btn-focus-mode,#zoom-text,.combo-dropdown-btn,.combo-list li,.tb-stepper button,.tb-num-item,#text-toolbar button,.fb-kind,.nd-choice,#drive-list li,.drive-login,#drive-folder-change,#merge-pill,#mask-flag,.pdf-thumb,.link-btn,.link-quiet):not(.swatch,.tb-swatch,.save-place){--look-ink:255,255,255}
+:is(#z#z#z,.overlay .btn-primary,#fb-send):not(#z){--look-ink:20,22,30}
+:is(#z#z#z,.swatch:not(.active),.tb-swatch):hover{box-shadow:inset 0 0 0 2.5px rgba(255,255,255,.45)!important}
+}
+
+
+/* 集中モード（12-27 ラヤンさん「ツールバーが動く」）：ヘッダーが消えると縦の真ん中が上がり、帯が跳ねてから薄くなっていた。
+   消えていく間も元の場所に止める（上がる分＝ヘッダーの半分だけ下げる）。下に横並びの時（compact-ui）は動かないので要らない */
+body.focus-mode:not(.compact-ui) #floating-tools-container{translate:0 calc(var(--hdr-h,0px)/2)}

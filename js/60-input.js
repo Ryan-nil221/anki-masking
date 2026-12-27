@@ -373,7 +373,7 @@
                     selectedElements = [targetElement];
                 }
                 window.bringToFront(targetElement);
-                textSizeInput.value = parseInt(targetElement.style.fontSize); 
+                if (!editingTextDef()) textSizeInput.value = parseInt(targetElement.style.fontSize); 
                 e.stopPropagation(); 
                 return; 
             }
@@ -422,7 +422,7 @@
                 selectedElements.forEach(el => window.bringToFront(el));
                 
                 if (selectedElements.length === 1 && selectedElements[0].classList.contains('text-wrapper')) {
-                    textSizeInput.value = parseInt(selectedElements[0].style.fontSize);
+                    if (!editingTextDef()) textSizeInput.value = parseInt(selectedElements[0].style.fontSize);
                 }
 
                 startRects = selectedElements.map(el => ({
@@ -658,7 +658,7 @@
                 && !e.target.closest('.floating-ui')
                 && !isOverScrollbar(e);
             if (showTextCursor) {
-                const fs = parseFloat(textSizeInput.value) || 20;
+                const fs = textDefSize();
                 textCursor.style.height = Math.max(8, window.textLineHeightPx(fs) * zoomLevel) + 'px';
                 textCursor.style.display = 'block';
                 textCursor.style.left = e.clientX + 'px'; textCursor.style.top = e.clientY + 'px';
@@ -879,22 +879,26 @@
                 // ただし細く引きすぎた時は幅を決めない（09-08 Rayan様）。数文字ぶんしか
                 // 無い箱にアルファベットを打つと、単語の途中で折れず1文字ずつ縦に並んで
                 // 縦書きのように見えていた。日本語は1文字ずつ折れるので目立たない。
-                const minBoxW = (parseFloat(textSizeInput.value) || 20) * 3;
+                const minBoxW = textDefSize() * 3;
                 const boxW = (isDrag && dragW >= minBoxW) ? dragW + 'px' : 'max-content';
                 const newText = window.createTextElement(
                     boxLeft + 'px', boxTop + 'px', boxW, 'max-content', '',
-                    textSizeInput.value + 'px', toolColors['text'], 'left', currentTextDirection,
+                    textDefSize() + 'px', toolColors['text'], textDef.align, textDef.dir,
                     window.currentLetterSpacing() ? window.currentLetterSpacing() + 'px' : 'normal',
                     window.currentLineSpacing());
                 // クリック作成は「カーソルの先端＝入力文字（キャレット）の左下」に合わせる
                 // 当たりは縦棒の真ん中（09-24 Rayan様。ワープロやブラウザと同じ）。
                 // 押した高さが1行の真ん中に来るよう、行の高さの半分だけ下げて足元を合わせる。
                 if (!isDrag) moveTextBottomLeftTo(newText, startX,
-                    startY + window.textLineHeightPx(parseFloat(textSizeInput.value) || 20) / 2);
+                    startY + window.textLineHeightPx(textDefSize()) / 2);
                 window.deselectCurrent();
                 selectedElements = [newText]; newText.classList.add('selected');
                 updateToolbar();
-                setTimeout(() => { newText.querySelector('.text-content').focus(); }, 10);
+                setTimeout(() => {
+                    newText.querySelector('.text-content').focus();
+                    // 太字・下線・取り消し線の設定は、打ち始める前のカーソルに掛けておく
+                    ['bold', 'underline', 'strikeThrough'].forEach(c => { if (textDef[c] && !document.queryCommandState(c)) document.execCommand(c, false, null); });
+                }, 10);
                 // 自前の「I」のカーソルを消す（09-08 Rayan様）。ここで箱の中に本物の
                 // 文字カーソルが立つので、重ねたままだと点滅のたび赤い線がちらついて見える
                 // （文字カーソルの色は文字色を継ぐ）。次に指を動かした時にまた出る。

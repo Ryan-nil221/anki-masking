@@ -29,7 +29,10 @@
     const writeJSON = (store, key, v) => { try { v ? store.setItem(key, JSON.stringify(v)) : store.removeItem(key); } catch (_) {} };
 
     let account = readJSON(localStorage, LS_ACCOUNT);
-    let link = readJSON(localStorage, LS_LINK);
+    // 前に開いていたドライブのファイル。開いた直後の空の紙には結び付けない（そのまま上書きすると、ドライブの中身が空になる）。
+    // 前回の作業を「復元する」で戻した時だけ、上書きの相手に戻す（12-27 ラヤンさん）
+    let link = null;
+    let lastLink = readJSON(localStorage, LS_LINK);
     let tok = readJSON(sessionStorage, SS_TOKEN);
     let pendingToken = null;
 
@@ -233,6 +236,7 @@
     // --- 今の紙とドライブのファイルの結び付き ---------------------------------------
     function setLink(v) {
         link = v;
+        lastLink = null;
         writeJSON(localStorage, LS_LINK, v);
         const icon = document.querySelector('#current-file-name .material-symbols-outlined');
         if (icon) icon.textContent = v ? 'cloud' : 'description';
@@ -240,7 +244,7 @@
     }
     window.driveLinked = () => !!link;
     window.driveLinkInfo = () => link ? { name: link.name, kind: link.kind || 'amk' } : null;
-    setLink(link);
+    window.restoreDriveLink = () => { if (lastLink) setLink(lastLink); };   // 80-images.js
     // 別のファイルを開いた・新しく作った時は、ドライブのファイルとの結び付きを切る
     ['imageInput', 'projectInput'].forEach(id => {
         const el = document.getElementById(id);
@@ -336,7 +340,7 @@
 
     // 上書き保存（保存メニューの上の欄・Ctrl+S・新規作成の前の「保存する」）。ドライブのファイルへ上書きし、できたら true
     window.driveOverwrite = async () => {
-        if (!link) return false;
+        if (!link || !currentBackground) return false;   // 空の紙では上書きしない
         if (!tokenValid()) requestToken().catch(() => {});   // 押した操作の中で始める（後では窓を出せない）
         try {
             const kind = link.kind || 'amk';
@@ -351,7 +355,7 @@
     window.driveOverwriteNow = window.driveOverwrite;   // 89-newdoc.js
     // 保存の本体（50-pages.js）から呼ぶ。今は本体を直に押すのは上書き保存だけなので、ドライブの作業データの時だけ
     window.driveSaveIfLinked = async (blob) => {
-        if (!link || (link.kind || 'amk') !== 'amk' || window.__saveToDownload) return false;
+        if (!link || !currentBackground || (link.kind || 'amk') !== 'amk' || window.__saveToDownload) return false;
         try { return await saveBlob(blob, { mode: 'overwrite', kind: 'amk' }); }
         catch (err) { explain(err); return 'cancel'; }
     };

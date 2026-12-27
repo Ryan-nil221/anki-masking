@@ -290,6 +290,7 @@
         function changeGlobalTextSize(delta) {
             let currentSize = parseInt(textSizeInput.value) || 20; let newSize = currentSize + delta; if (newSize < 10) newSize = 10;
             textSizeInput.value = newSize;
+            if (editingTextDef()) { textDef.size = newSize; saveTextDef(); return; }
             let saved = false;
             selectedElements.forEach(selectedElement => {
                 if (selectedElement.classList.contains('text-wrapper')) {
@@ -360,11 +361,12 @@
         // 箱の文字の大きさ
         window.fontSizeOf = (el) => parseFloat(el && el.style.fontSize) || 20;
         function currentLetterSpacing() {
-            const v = parseFloat(textSpacingInput.value);
+            const v = editingTextDef() ? textDef.spacing : parseFloat(textSpacingInput.value);
             return isNaN(v) ? 0 : window.shownToSpacing(v);
         }
         window.currentLetterSpacing = currentLetterSpacing;
         function applySpacingToSelection(px) {
+            if (editingTextDef()) { textDef.spacing = Math.max(0, Math.min(35, window.spacingToShown(px))); saveTextDef(); return; }
             let saved = false;
             selectedElements.forEach(el => {
                 if (el.classList.contains('text-wrapper')) { applyLetterSpacingKeepBottomLeft(el, px); saved = true; }
@@ -381,7 +383,7 @@
         window.changeGlobalLetterSpacing = changeGlobalLetterSpacing;
         holdToRepeat(document.getElementById('btn-text-spacing-up'), () => changeGlobalLetterSpacing(0.5));
         holdToRepeat(document.getElementById('btn-text-spacing-down'), () => changeGlobalLetterSpacing(-0.5));
-        textSpacingInput.addEventListener('input', () => applySpacingToSelection(currentLetterSpacing()));
+        textSpacingInput.addEventListener('input', () => { const v = parseFloat(textSpacingInput.value); applySpacingToSelection(isNaN(v) ? 0 : window.shownToSpacing(v)); });
 
         // --- 行と行のすき間（縦書きでは列と列） ---
         // 0 のときは指定なし（ブラウザ任せの normal）。0 以外は「normal から何px ずらすか」。
@@ -406,9 +408,9 @@
         // 欄に出す数字は字間と同じ下駄をはく（素の状態＝欄の「5」＝すき間 0px）
         // 新しく置く箱に渡す行間（px）。欄の数字を、そのとき使う文字の大きさで px に直す。
         function currentLineSpacing() {
-            const v = parseFloat(lineSpacingInput.value);
+            const v = editingTextDef() ? textDef.line : parseFloat(lineSpacingInput.value);
             if (isNaN(v)) return 0;
-            return window.shownToLine(v, parseFloat(textSizeInput.value) || 20);
+            return window.shownToLine(v, editingTextDef() ? textDefSize() : parseFloat(textSizeInput.value) || 20);
         }
         window.currentLineSpacing = currentLineSpacing;
         // 既定の文字の大きさは紙の幅から決める（09-24 Rayan様）。紙はウィンドウ幅に合わせて
@@ -427,7 +429,8 @@
         window.applyDefaultTextSize = function applyDefaultTextSize() {
             const w = workspace.offsetWidth;
             if (!w) return;
-            textSizeInput.value = Math.max(10, Math.min(120, Math.round(w / PAPER_PER_TEXT)));
+            textDef.autoSize = Math.max(10, Math.min(120, Math.round(w / PAPER_PER_TEXT)));
+            textSizeInput.value = textDefSize();   // 自分で大きさを決めてあれば、それを使う（12-27）
         };
         // その文字サイズで実際に使う1行の高さ（px）。「I」のカーソルの高さもこれに合わせる。
         window.textLineHeightPx = (fontSize) =>
@@ -440,6 +443,7 @@
         }
         // 受け取るのは欄の数字。箱ごとに、その箱の文字の大きさで px に直して当てる。
         function applyLineSpacingToSelection(shown) {
+            if (editingTextDef()) { textDef.line = shown; saveTextDef(); return; }
             let saved = false;
             selectedElements.forEach(el => {
                 if (el.classList.contains('text-wrapper')) {
@@ -546,6 +550,7 @@
 
         textSizeInput.addEventListener('input', (e) => {
             const newSize = parseInt(e.target.value); 
+            if (editingTextDef()) { if (newSize >= 10) { textDef.size = newSize; saveTextDef(); } return; }
             let saved = false;
             selectedElements.forEach(selectedElement => {
                 if (newSize && selectedElement.classList.contains('text-wrapper')) {

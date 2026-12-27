@@ -14,7 +14,7 @@
             var meta = document.querySelector('meta[name="viewport"]');
             var portrait = matchMedia('(orientation: portrait)');
             function apply() {
-                meta.setAttribute('content', portrait.matches ? 'width=620, viewport-fit=cover' : 'width=device-width, initial-scale=1.0, viewport-fit=cover');
+                meta.setAttribute('content', portrait.matches ? 'width=620, maximum-scale=' + (Math.ceil(s / 620 * 10000) / 10000) + ', user-scalable=no, viewport-fit=cover' : 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');
                 document.documentElement.classList.toggle('phone-desktop', portrait.matches);
                 window.dispatchEvent(new Event('phonedesktopchange'));
             }
@@ -43,7 +43,7 @@
     <meta property="og:image:alt" content="暗記マスキング｜赤シートの代わりにPDF・画像を隠せる無料アプリ">
     <meta name="twitter:card" content="summary_large_image">
 
-    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="icon" type="image/png" href="tab.png">
     
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css">
@@ -53,7 +53,6 @@
 
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0..1,0" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
-
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-Y444L4XDF3"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
@@ -63,6 +62,7 @@
     </script>
 
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="look.css">
 </head>
 <body>
 
@@ -81,62 +81,20 @@
             <button id="welcome-close" class="btn btn-icon btn-ghost" aria-label="閉じる">
                 <span class="material-symbols-outlined">close</span>
             </button>
-            <!-- 文言は title/description と同じ狙い（「赤シートの代わり」）に揃える。
-                 「赤シートです」とは名乗らない。マスクは常に黒なので「赤で隠せる」とも書かない。 -->
-            <h2 id="welcome-title">覚えたい所を隠すだけで、暗記シートができます</h2>
-            <p id="welcome-lead">
-                教科書やプリントのPDF・写真を取り込み、覚えたい部分を黒く隠すだけ。
-                赤シートの代わりに、テスト勉強や資格の勉強へ。
-                隠した所はカーソルを合わせると答えが見えます。登録不要・インストール不要・無料。
-            </p>
-            <div class="stage">
-            <div class="demo">
-                <img src="guide/screenshot-demo.jpg" width="1564" height="784" loading="lazy" decoding="async"
-                     alt="暗記マスキングの画面。取り込んだ確認プリントで、括弧の中の重要語句が黒く塗りつぶされ、カーソルを合わせた所だけ赤い答えが見えている。">
-                <span class="m m1" style="left:30.5977%;top:43.5098%;width:12.7401%;height:4.5918%"></span>
-                <span class="m m2" style="left:30.5977%;top:51.2017%;width:11.7411%;height:4.5918%"></span>
-                <span class="m m3" style="left:33.9166%;top:58.8935%;width:7.4069%;height:4.5918%"></span>
-                <span class="m m4" style="left:37.2364%;top:66.5854%;width:4.0871%;height:4.5918%"></span>
-                <span class="m m5" style="left:43.8752%;top:74.2772%;width:5.0861%;height:4.5918%"></span>
-                <span class="m m6" style="left:40.5554%;top:81.9691%;width:6.0851%;height:4.5918%"></span>
-                <!-- 道具の名前。写真の外側に置いて細い線で結ぶ（説明ページと同じ作り）。
-                     狭い画面では場所が無いので、CSS 側でまとめて畳む。 -->
-                <span class="cal" style="left:12.79%;top:-7.9%;transform:translateX(-50%)">新規作成</span>
-                <span class="cal" style="left:27.49%;top:-7.9%;transform:translateX(-50%)">データ読み込み</span>
-                <span class="cal" style="left:70.97%;top:-7.9%;transform:translateX(-50%)">元に戻す・やり直し</span>
-                <span class="cal cal-t" style="left:-4.8%;top:18.458%;transform:translate(-100%,-50%)">選択</span>
-                <span class="cal cal-t" style="left:-4.8%;top:28.152%;transform:translate(-100%,-50%)">暗記マーカー</span>
-                <span class="cal cal-t" style="left:-4.8%;top:37.846%;transform:translate(-100%,-50%)">蛍光ペン</span>
-                <span class="cal cal-t" style="left:-4.8%;top:47.540%;transform:translate(-100%,-50%)">テキスト</span>
-                <span class="cal cal-t" style="left:-4.8%;top:57.234%;transform:translate(-100%,-50%)">図形・直線</span>
-                <span class="cal cal-t" style="left:-4.8%;top:66.928%;transform:translate(-100%,-50%)">ペン・消しゴム</span>
-                <span class="cal cal-t" style="left:-4.8%;top:76.622%;transform:translate(-100%,-50%)">画像を追加</span>
-                <span class="cal" style="left:94.63%;top:-7.9%;transform:translateX(-50%)">保存</span>
-                <span class="cal" style="left:101.6%;top:94.1964%;transform:translateY(-50%)">拡大・縮小</span>
-                <svg class="cal-lines" viewBox="-391 -110 2346 1019" aria-hidden="true">
-                    <g fill="none" stroke="#2e4486" stroke-width="2" stroke-linecap="round">
-                        <path d="M212 -22 L280 12"/>
-                        <path d="M392 -22 L418 12"/>
-                        <path d="M1130 -22 L1253 14"/>
-                        <path d="M-70 145 L20 243"/>
-                        <path d="M-70 221 L20 285"/>
-                        <path d="M-70 297 L20 327"/>
-                        <path d="M-70 373 L20 369"/>
-                        <path d="M-70 449 L20 411"/>
-                        <path d="M-70 525 L20 453"/>
-                        <path d="M-70 601 L20 492"/>
-                        <path d="M1470 -22 L1386 12"/>
-                        <path d="M1608 738 L1539 738"/>
-                    </g>
-                </svg>
-                <svg class="cursor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M5 2.5 L5 19 L9.2 15.1 L11.9 21.2 L14.8 19.9 L12.1 13.9 L18 13.6 Z"
-                          fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/>
-                </svg>
+            <div class="wl-text">
+                <h2 id="welcome-title">覚えたい所を隠すだけで、<wbr>暗記シートができます</h2>
+                <p id="welcome-lead">PDFや写真のまま、赤シートの代わりに使えます。<wbr>登録もインストールも不要で、無料です。</p>
             </div>
+            <div id="wl-demo">
+                <div class="wl-scr wl-pc" style="aspect-ratio:1300/760"><img alt="" data-src="welcome/pc_a.webp" data-dark="welcome/pc_dark_a.webp"><span class="wl-m" style="left:37.058%;top:47.539%;width:17.538%;height:6.644%"></span><span class="wl-m" style="left:37.058%;top:56.482%;width:16.197%;height:6.644%"></span><span class="wl-m" style="left:41.605%;top:65.425%;width:10.421%;height:6.644%"></span><span class="wl-m" style="left:46.153%;top:74.368%;width:5.874%;height:6.644%"></span><span class="wl-m" style="left:55.248%;top:83.311%;width:7.216%;height:6.644%"></span><span class="wl-m" style="left:50.700%;top:92.254%;width:8.557%;height:6.644%"></span></div>
+                <div class="wl-scr wl-ph" style="aspect-ratio:620/669"><img alt="" data-src="welcome/ph_a.webp" data-dark="welcome/ph_dark_a.webp"><span class="wl-m" style="left:33.823%;top:37.780%;width:21.923%;height:4.500%"></span><span class="wl-m" style="left:33.823%;top:43.837%;width:20.246%;height:4.500%"></span><span class="wl-m" style="left:39.507%;top:49.894%;width:13.026%;height:4.500%"></span><span class="wl-m" style="left:45.191%;top:55.950%;width:7.342%;height:4.500%"></span><span class="wl-m" style="left:56.559%;top:62.007%;width:9.020%;height:4.500%"></span><span class="wl-m" style="left:50.875%;top:68.064%;width:10.697%;height:4.500%"></span><span class="wl-m" style="left:44.242%;top:81.583%;width:18.711%;height:4.500%"></span></div>
+                <svg class="wl-cur" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2.5 L5 19 L9.2 15.1 L11.9 21.2 L14.8 19.9 L12.1 13.9 L18 13.6 Z" fill="#fff" stroke="#1c1d20" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="12" r="9" fill="#1c1d20" fill-opacity=".28" stroke="#fff" stroke-width="1.5"/></svg>
             </div>
-            <div id="welcome-foot">
-                <button id="welcome-never" class="btn btn-ghost">今後は表示しない</button>
+            <div class="wl-side">
+                <p id="wl-how"><span class="wl-mouse">黒い所にカーソルを合わせると、<wbr>答えが見えます</span><span class="wl-touch">黒い所を押すと、<wbr>答えが見えます</span></p>
+                <div id="welcome-foot">
+                    <button id="welcome-never" class="btn btn-ghost">今後は表示しない</button>
+                </div>
             </div>
         </div>
     </div>
@@ -146,8 +104,8 @@
             
             <div class="header-title-group">
                 <div class="header-brand">
-                    <h1>暗記マスキング</h1>
-                    <img src="favicon.png" alt="ロゴ" class="header-logo">
+                    <h1><svg class="logo-word" viewBox="46 -882 6869 979" aria-hidden="true"><path d="M354 -96V-698C354 -733 326 -761 291 -761H131C96 -761 68 -733 68 -698V-96C68 -61 96 -33 131 -33H291C326 -33 354 -61 354 -96ZM282 -689V-436H140V-689ZM140 -105V-364H282V-105ZM521 75H804C839 75 867 47 867 12V-312C867 -347 839 -375 804 -375H521C486 -375 458 -347 458 -312V12C458 47 486 75 521 75ZM530 3V-123H795V3ZM795 -303V-195H530V-303ZM665 -855C646 -855 629 -839 629 -819V-753H443C423 -753 407 -737 407 -717C407 -697 423 -681 443 -681H899C919 -681 935 -697 935 -717C935 -737 919 -753 899 -753H701V-819C701 -839 685 -855 665 -855ZM843 -630C846 -649 834 -668 814 -672C795 -675 776 -663 772 -643C766 -612 747 -564 729 -533H613C594 -564 575 -612 570 -643C566 -663 547 -675 528 -672C508 -668 495 -649 499 -630C504 -602 517 -566 532 -533H407C387 -533 371 -517 371 -497C371 -477 387 -461 407 -461H937C957 -461 973 -477 973 -497C973 -517 957 -533 937 -533H810C825 -566 838 -602 843 -630ZM1636 48H1827C1862 48 1896 29 1914 -3C1930 -31 1942 -67 1949 -108C1950 -114 1950 -116 1950 -117C1950 -137 1934 -153 1914 -153C1896 -153 1881 -140 1878 -121C1873 -88 1864 -60 1851 -38C1846 -29 1837 -24 1827 -24H1636C1620 -24 1608 -36 1608 -52V-420H1842C1880 -420 1910 -450 1910 -488V-732C1910 -770 1880 -800 1842 -800H1568C1548 -800 1532 -784 1532 -764C1532 -744 1548 -728 1568 -728H1838V-492H1604C1566 -492 1536 -462 1536 -424V-52C1536 3 1581 48 1636 48ZM1143 52H1373C1406 52 1433 25 1433 -8V-165C1433 -198 1406 -225 1373 -225H1143C1110 -225 1083 -198 1083 -165V-8C1083 25 1110 52 1143 52ZM1155 -20V-153H1361V-20ZM1124 -320H1386C1406 -320 1422 -336 1422 -356C1422 -376 1406 -392 1386 -392H1124C1104 -392 1088 -376 1088 -356C1088 -336 1104 -320 1124 -320ZM1124 -487H1386C1406 -487 1422 -503 1422 -523C1422 -543 1406 -559 1386 -559H1124C1104 -559 1088 -543 1088 -523C1088 -503 1104 -487 1124 -487ZM1064 -655H1436C1456 -655 1472 -671 1472 -691C1472 -711 1456 -727 1436 -727H1291V-816C1291 -836 1275 -852 1255 -852C1235 -852 1219 -836 1219 -816V-727H1064C1044 -727 1028 -711 1028 -691C1028 -671 1044 -655 1064 -655ZM2599 -33C2619 -33 2635 -49 2635 -69C2635 -75 2633 -80 2631 -85C2610 -130 2580 -175 2544 -217C2683 -296 2788 -403 2863 -545C2870 -557 2874 -574 2874 -588C2874 -638 2833 -680 2782 -680H2128C2108 -680 2092 -664 2092 -644C2092 -624 2108 -608 2128 -608H2782C2798 -608 2807 -592 2800 -579C2727 -442 2630 -345 2492 -271C2448 -313 2398 -349 2347 -374C2342 -377 2336 -379 2330 -379C2310 -379 2294 -363 2294 -343C2294 -328 2302 -316 2314 -310C2420 -257 2518 -157 2566 -54C2571 -42 2584 -33 2599 -33ZM3150 -29C3154 -29 3158 -30 3161 -31C3322 -84 3456 -167 3559 -279C3654 -217 3729 -144 3797 -49C3803 -40 3814 -34 3826 -34C3846 -34 3862 -50 3862 -70C3862 -78 3860 -85 3855 -91C3784 -190 3704 -268 3606 -334C3660 -403 3704 -482 3738 -569C3742 -579 3744 -592 3744 -602C3744 -653 3703 -694 3652 -694H3216C3196 -694 3180 -678 3180 -658C3180 -638 3196 -622 3216 -622H3652C3666 -622 3675 -608 3670 -595C3576 -350 3398 -184 3139 -100C3124 -95 3114 -82 3114 -65C3114 -45 3130 -29 3150 -29ZM4509 13C4530 13 4547 -5 4545 -26L4525 -253H4855C4875 -253 4891 -269 4891 -289C4891 -309 4875 -325 4855 -325H4519L4503 -514H4781C4801 -514 4817 -530 4817 -550C4817 -570 4801 -586 4781 -586H4496L4483 -740C4481 -759 4466 -773 4447 -773C4426 -773 4409 -755 4411 -734L4424 -586H4168C4148 -586 4132 -570 4132 -550C4132 -530 4148 -514 4168 -514H4430L4447 -325H4099C4079 -325 4063 -309 4063 -289C4063 -269 4079 -253 4099 -253H4453L4473 -20C4475 -1 4490 13 4509 13ZM5185 -39C5186 -39 5187 -40 5189 -40C5505 -68 5710 -213 5818 -486C5820 -490 5821 -495 5821 -500C5821 -520 5805 -536 5785 -536C5770 -536 5756 -526 5751 -512C5653 -265 5472 -138 5182 -111C5163 -110 5149 -94 5149 -75C5149 -56 5165 -39 5185 -39ZM5411 -526C5431 -526 5447 -542 5447 -562C5447 -574 5441 -584 5432 -591C5373 -635 5278 -671 5191 -683C5189 -684 5187 -684 5185 -684C5165 -684 5149 -668 5149 -648C5149 -630 5163 -614 5181 -612C5258 -601 5338 -571 5389 -533C5395 -528 5403 -526 5411 -526ZM6160 1C6162 1 6165 0 6167 0C6466 -52 6690 -303 6730 -629C6732 -643 6730 -657 6726 -670C6744 -672 6759 -687 6759 -706C6759 -713 6757 -719 6754 -725L6685 -842C6679 -853 6667 -860 6654 -860C6634 -860 6618 -844 6618 -824C6618 -817 6620 -811 6623 -806L6670 -726C6660 -730 6650 -731 6639 -731H6362C6327 -731 6295 -711 6279 -680C6231 -581 6175 -517 6089 -458C6079 -451 6072 -440 6072 -428C6072 -408 6088 -392 6108 -392C6116 -392 6123 -394 6129 -398C6225 -463 6291 -539 6344 -648C6348 -655 6354 -659 6362 -659H6639C6651 -659 6660 -649 6659 -637C6623 -344 6422 -117 6154 -71C6137 -68 6124 -53 6124 -35C6124 -15 6140 1 6160 1ZM6857 -670C6877 -670 6893 -686 6893 -706C6893 -713 6892 -720 6888 -725L6819 -842C6813 -853 6801 -860 6788 -860C6768 -860 6752 -844 6752 -824C6752 -818 6754 -811 6757 -806L6826 -688C6832 -678 6844 -670 6857 -670Z" fill="currentColor" stroke="currentColor" stroke-width="40" stroke-linejoin="round"/></svg><span class="logo-txt">暗記マスキング</span></h1>
+                    <img class="logo-mark" src="a.png" width="167" height="160" alt="">
                 </div>
                 <div class="v-divider"></div>
                 
@@ -649,8 +607,7 @@
     <!-- 問い合わせ。印の下に出る吹き出しと、押すと開く窓。中身の送信はまだ繋いでいない。 -->
     <div id="feedback-balloon" role="status">
         <span class="fb-arrow"></span>
-        <b>お問い合わせはこちら</b>
-        <span class="fb-sub">直してほしい所やご要望をお寄せください</span>
+        <b>ご要望・不具合はこちら</b>
     </div>
 
     <div id="feedback-overlay" class="overlay">
@@ -707,3 +664,6 @@
     <script src="js/89-newdoc.js"></script>
     <script src="js/90-markflag.js"></script>
     <script src="js/53-savemenu.js"></script>
+    <script src="look.js"></script>
+    <script src="welcome.js"></script>
+    <script src="js/91-keyboard.js"></script>

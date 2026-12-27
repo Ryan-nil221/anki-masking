@@ -131,7 +131,7 @@
         // 説明は黒い吹き出しだけで出す（10-22 Rayan様）。title のままだとブラウザも白い枠で同じ文を出し、
         // 2つ重なる。黒い吹き出しが出るものだけ、title を data-tip へ移す（読み上げ用に aria-label も付ける）。
         // 後から title を書き換える所（学習モードの切り替え等）も、見張って同じように移す。
-        const TIP_SEL = '.tool-switch label[title], .btn[title], .slider-label[title]';
+        const TIP_SEL = '[title]:not(iframe)';   // 説明は全部 look.js の吹き出し1種類で出す（12-27）
         const moveTip = (el) => {
             const t = el.getAttribute('title');
             if (t === null) return;
@@ -214,6 +214,7 @@
             window.deselectCurrent();
             selectedElements = clones;
             clones.forEach(c => c.classList.add('selected'));
+            updateToolbar();   // 写しを選んだ状態をゴミ箱などのボタンに映す
             window.saveState();
         }
 
@@ -683,24 +684,35 @@
                 e.preventDefault(); if (!colorPaletteActive()) return;
                 const newColor = e.target.dataset.color;
                 if (['text', 'highlight', 'pen', 'shape'].includes(currentTool)) toolColors[currentTool] = newColor;
-                updatePaletteUI(); applyColorToSelection(newColor);
+                updatePaletteUI();
+                if (editingTextDef()) saveTextDef(); else applyColorToSelection(newColor);
             });
         });
 
+        let colorForBox = false;
         customSwatch.addEventListener('click', () => {
+            // 箱の上の帯から開いた時は、その箱の色だけを変える
+            colorForBox = !!window.__barColor; window.__barColor = false;
             if (!colorPaletteActive()) return;
             nativeColorPicker.value = toolColors[currentTool] || '#ef4444'; nativeColorPicker.click();
         });
 
         nativeColorPicker.addEventListener('input', (e) => {
             const newColor = e.target.value;
+            if (colorForBox) { applyColorToSelection(newColor); return; }
             if (['text', 'highlight', 'pen', 'shape'].includes(currentTool)) toolColors[currentTool] = newColor;
-            updatePaletteUI(); applyColorToSelection(newColor);
+            updatePaletteUI();
+            if (editingTextDef()) saveTextDef(); else applyColorToSelection(newColor);
         });
 
-        document.getElementById('btn-text-bold').addEventListener('pointerdown', (e) => { e.preventDefault(); applyTextCommand('bold'); });
-        document.getElementById('btn-text-underline').addEventListener('pointerdown', (e) => { e.preventDefault(); applyTextCommand('underline'); });
-        document.getElementById('btn-text-strike').addEventListener('pointerdown', (e) => { e.preventDefault(); applyTextCommand('strikeThrough'); });
+        // 左の設定のボタン。テキストの道具の間は、これから置く箱の設定を変える（12-27）
+        const setTextDef = (o) => { Object.assign(textDef, o); saveTextDef(); updateToolbar(); };
+        const textCommandFromPanel = (c) => { if (editingTextDef()) setTextDef({ [c]: !textDef[c] }); else applyTextCommand(c); };
+        const textAlignFromPanel = (a) => { if (editingTextDef()) setTextDef({ align: a }); else { setTextAlign(a); updateToolbar(); } };
+        const textDirFromPanel = (d) => { if (editingTextDef()) setTextDef({ dir: d }); else { setTextDirection(d); updateToolbar(); } };
+        document.getElementById('btn-text-bold').addEventListener('pointerdown', (e) => { e.preventDefault(); textCommandFromPanel('bold'); });
+        document.getElementById('btn-text-underline').addEventListener('pointerdown', (e) => { e.preventDefault(); textCommandFromPanel('underline'); });
+        document.getElementById('btn-text-strike').addEventListener('pointerdown', (e) => { e.preventDefault(); textCommandFromPanel('strikeThrough'); });
 
         function setTextAlign(align) {
             let saved = false;
@@ -713,12 +725,11 @@
             });
             if(saved) window.saveState();
         }
-        document.getElementById('btn-align-left').addEventListener('pointerdown', (e) => { e.preventDefault(); setTextAlign('left'); });
-        document.getElementById('btn-align-center').addEventListener('pointerdown', (e) => { e.preventDefault(); setTextAlign('center'); });
-        document.getElementById('btn-align-right').addEventListener('pointerdown', (e) => { e.preventDefault(); setTextAlign('right'); });
+        document.getElementById('btn-align-left').addEventListener('pointerdown', (e) => { e.preventDefault(); textAlignFromPanel('left'); });
+        document.getElementById('btn-align-center').addEventListener('pointerdown', (e) => { e.preventDefault(); textAlignFromPanel('center'); });
+        document.getElementById('btn-align-right').addEventListener('pointerdown', (e) => { e.preventDefault(); textAlignFromPanel('right'); });
 
         function setTextDirection(dir) {
-            currentTextDirection = dir;
             let saved = false;
             selectedElements.forEach(selectedElement => {
                 if (selectedElement.classList.contains('text-wrapper')) {
@@ -729,8 +740,8 @@
             });
             if (saved) window.saveState();
         }
-        document.getElementById('btn-dir-horiz').addEventListener('pointerdown', (e) => { e.preventDefault(); setTextDirection('horizontal-tb'); });
-        document.getElementById('btn-dir-vert-rl').addEventListener('pointerdown', (e) => { e.preventDefault(); setTextDirection('vertical-rl'); });
+        document.getElementById('btn-dir-horiz').addEventListener('pointerdown', (e) => { e.preventDefault(); textDirFromPanel('horizontal-tb'); });
+        document.getElementById('btn-dir-vert-rl').addEventListener('pointerdown', (e) => { e.preventDefault(); textDirFromPanel('vertical-rl'); });
 
         function updateToolbar() {
             const maskType = document.querySelector('input[name="maskType"]:checked') ? document.querySelector('input[name="maskType"]:checked').value : 'rect';
@@ -758,7 +769,17 @@
             document.getElementById('prop-text-spacing').style.display = showTextProps ? 'flex' : 'none';
             document.getElementById('prop-line-spacing').style.display = showTextProps ? 'flex' : 'none';
             // 選択中のテキストの文字サイズと字間を入力欄に映す
-            const selText = textEditableElements()[0];
+            // テキストの道具の間は、選んでいる箱ではなく「これから置く箱」の設定を映す（12-27）
+            const selText = editingTextDef() ? null : textEditableElements()[0];
+            const textLook = editingTextDef() ? textDef : selText ? { align: selText.style.textAlign || 'left', dir: (selText.style.writingMode || '').startsWith('vertical') ? 'vertical-rl' : 'horizontal-tb' } : {};
+            [['btn-text-bold', textLook.bold], ['btn-text-underline', textLook.underline], ['btn-text-strike', textLook.strikeThrough],
+             ['btn-align-left', textLook.align === 'left'], ['btn-align-center', textLook.align === 'center'], ['btn-align-right', textLook.align === 'right'],
+             ['btn-dir-horiz', textLook.dir === 'horizontal-tb'], ['btn-dir-vert-rl', textLook.dir === 'vertical-rl']].forEach(([id, on]) => {
+                const b = document.getElementById(id); b.classList.toggle('is-on', !!on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+            if (editingTextDef()) {
+                [[textSizeInput, textDefSize()], [textSpacingInput, textDef.spacing], [lineSpacingInput, textDef.line]].forEach(([i, v]) => { if (document.activeElement !== i) i.value = v; });
+            }
             if (selText) {
                 const sz = parseInt(selText.style.fontSize);
                 if (sz) textSizeInput.value = sz;
@@ -801,7 +822,7 @@
             const floatingProps = document.getElementById('floating-properties');
             const hasProps = ['text', 'highlight', 'pen', 'mask', 'shape'].includes(currentTool) || hasSel;
             // 常時は出さず、今のツールをもう一度クリックした時だけ出す（作業の邪魔にならないように）
-            const showProps = hasProps && !!(window.isPropsOpen && window.isPropsOpen());
+            const showProps = hasProps && !!(window.isPropsOpen && window.isPropsOpen()) && [...document.querySelectorAll('#floating-properties .prop-group')].some(g => g.style.display !== 'none');   // 出す中身が無い時（黒塗りを選んだ時）は空の板を出さない（12-27）
             if(floatingProps) {
                 floatingProps.style.display = showProps ? 'flex' : 'none';
             }
@@ -1045,6 +1066,8 @@
             const centerY = (workspaceContainer.scrollTop + fy - oldMarginTop) / oldZoom;
 
             zoomLevel = newZoom; 
+            // 拡大縮小の間だけ紙を1枚の絵として伸び縮みさせて軽くし、止まったら細かく描き直させる（指の端末）
+            if (matchMedia('(pointer: coarse)').matches) workspace.style.willChange = 'transform';
             workspace.style.transform = `scale(${zoomLevel})`;
             // 掴みしろと取っ手は画面上の太さを一定にする（09-24 Rayan様）。
             // 紙と一緒に伸び縮みすると、縮小時は細すぎて掴めず、拡大時は遠くから掴めてしまう。
@@ -1061,6 +1084,7 @@
 
             clearTimeout(zoomTimeout);
             zoomTimeout = setTimeout(() => {
+                workspace.style.willChange = '';
                 if (currentBackground && currentBackground.type === 'pdf' && typeof renderPdfPageAsync === 'function') {
                     const currentP = parseInt(pageInput.value);
                     for(let i = Math.max(1, currentP - 1); i <= Math.min(totalPdfPages, currentP + 1); i++) {
@@ -1083,7 +1107,10 @@
             const scaledH = workspace.offsetHeight * zoomLevel;
             const viewW = workspaceContainer.clientWidth;
             const viewH = workspaceContainer.clientHeight;
-            workspaceContainer.scrollLeft = marginLeft + scaledW / 2 - viewW / 2;
+            // 横は1ページ目の真ん中に合わせる。幅の広いページが混ざっていても、1ページ目の左が切れないように（12-27）
+            const first = document.getElementById('pdf-page-1');
+            const midX = (first && first.offsetWidth) ? (first.offsetLeft + first.offsetWidth / 2) * zoomLevel : scaledW / 2;
+            workspaceContainer.scrollLeft = marginLeft + midX - viewW / 2;
             workspaceContainer.scrollTop = (scaledH <= viewH)
                 ? marginTop + scaledH / 2 - viewH / 2
                 : Math.max(0, marginTop - 20);

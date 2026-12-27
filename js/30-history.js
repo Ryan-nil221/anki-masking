@@ -375,6 +375,7 @@
                 }
                 renderStrokesToSVG(svg, window.canvasDrawings[i] || []);
             });
+            scheduleAutosave();   // 元に戻す・やり直しの結果も自動保存に残す
             updateHistoryButtons();
         }
 

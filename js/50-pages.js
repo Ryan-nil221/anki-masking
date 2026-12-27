@@ -187,7 +187,13 @@
                     window.refreshWorkspaceBounds();
                 }
                 
-                const dynamicScale = Math.min(RENDER_SCALE * targetZoom, 4.0);
+                // 上限は4倍。ただし画面が小さくて紙の絵も小さい時（スマホ）は、面積が 800万画素に収まる所まで細かくしてよい。
+                // 4倍で止めると、スマホで大きく拡大した時に字がぼやける（12-26 ラヤンさん「画質悪くね」）
+                const scaleCap = Math.max(4.0, Math.min(10, Math.sqrt(8e6 / (viewport.width * viewport.height))));
+                const dynamicScale = Math.min(RENDER_SCALE * targetZoom, scaleCap);
+                // iPhone は GPU で描いた canvas を別の層にし、その上の文字まで等倍の絵を引き伸ばして出すのでぼやける。
+                // 指の端末では GPU を使わせず、紙と文字を1枚の層に描かせる
+                const ctxOpt = matchMedia('(pointer: coarse)').matches ? { willReadFrequently: true } : undefined;
 
                 // 拡大縮小の後の描き直しは、裏の canvas に描き終えてから表へ一度に写す（10-11 Taro様）。
                 // 表の canvas の大きさを先に変えると、描き終わるまで中身が消えて白く抜け、
@@ -202,7 +208,7 @@
                 off.height = viewport.height * dynamicScale;
 
                 const scaledViewport = page.getViewport({ scale: window.pdfBaseScale * dynamicScale });
-                await page.render({ canvasContext: off.getContext('2d'), viewport: scaledViewport }).promise;
+                await page.render({ canvasContext: off.getContext('2d', ctxOpt), viewport: scaledViewport }).promise;
 
                 // 文字の層も裏で組んでから入れ替える（組んでいる間に選べる文字が消えないように）
                 const textLayerDiv = pageDiv.querySelector('.textLayer');
@@ -224,7 +230,7 @@
                 }
                 canvas.width = off.width;
                 canvas.height = off.height;
-                canvas.getContext('2d').drawImage(off, 0, 0);
+                canvas.getContext('2d', ctxOpt).drawImage(off, 0, 0);
                 off.width = 0; off.height = 0;
 
                 textLayerDiv.style.width = viewport.width + 'px';
@@ -324,11 +330,16 @@
                         console.log('[PDF] 画面の幅', containerW, '/ 基準', baseScale.toFixed(4),
                             '/ 1ページ目', Math.round(viewport1.width) + 'x' + Math.round(viewport1.height),
                             '/ 回転', page1.rotate, '/ ページ数', pdf.numPages);
-                        const defaultViewport = page1.getViewport({ scale: baseScale });
+                        // 全ページの本当の大きさを先に調べて並べる。1ページ目の大きさで仮に置くと、大きさの混ざった資料では
+                        // ページを描くたびに後ろのページが動き、黒塗りが紙からずれる（開いてすぐの書き出しでは外れたまま出る。12-27）
+                        const pageSizes = await Promise.all(Array.from({ length: pdf.numPages }, (_, i) =>
+                            pdf.getPage(i + 1).then(p => { const v = p.getViewport({ scale: 1.0 }); return { width: v.width, height: v.height }; })
+                                .catch(() => ({ width: viewport1.width, height: viewport1.height }))));
                         
                         window.currentPdfDoc = pdf;
                         window.pdfBaseScale = baseScale;
                         window.pdfViewport1 = viewport1;
+                        window.pdfPageSizes = pageSizes;
                         shownPage = 1; jumpTarget = null; // 新しいPDFなので現在ページを1に戻す
                         
                         if (window.pageObserver) window.pageObserver.disconnect();
@@ -370,13 +381,14 @@
                         }, { root: pdfSidebar, rootMargin: '300px 0px' });
 
                         for (let i = 1; i <= pdf.numPages; i++) {
+                            const pageW = pageSizes[i - 1].width * baseScale, pageH = pageSizes[i - 1].height * baseScale;
                             const pageDiv = document.createElement('div'); 
                             pageDiv.className = 'pdf-page'; 
                             pageDiv.id = `pdf-page-${i}`; 
                             pageDiv.dataset.page = i;
                             pageDiv.dataset.rendered = "false";
-                            pageDiv.style.width = defaultViewport.width + 'px'; 
-                            pageDiv.style.height = defaultViewport.height + 'px';
+                            pageDiv.style.width = pageW + 'px'; 
+                            pageDiv.style.height = pageH + 'px';
                             
                             const canvas = document.createElement('canvas'); 
                             canvas.style.display = 'block'; 
@@ -386,11 +398,11 @@
                             
                             const textLayerDiv = document.createElement('div'); 
                             textLayerDiv.className = 'textLayer'; 
-                            textLayerDiv.style.width = defaultViewport.width + 'px'; 
-                            textLayerDiv.style.height = defaultViewport.height + 'px';
+                            textLayerDiv.style.width = pageW + 'px'; 
+                            textLayerDiv.style.height = pageH + 'px';
                             pageDiv.appendChild(textLayerDiv);
                             
-                            const drawSvg = createDrawSVG(defaultViewport.width, defaultViewport.height);
+                            const drawSvg = createDrawSVG(pageW, pageH);
                             pageDiv.appendChild(drawSvg);
                             
                             pdfContainer.appendChild(pageDiv);
@@ -667,22 +679,27 @@
             const savedScale = projectData.bgScale || bgScale;
             const scaleRatio = bgScale / savedScale;
 
-            let originalPageHeight = 0;
+            // 各ページの上端（保存した時の画面・今の画面）。ページの間のすき間は画面の大きさによらず 20px なので、
+            // 「どのページの、上から何px か」に直してから倍率を掛ける。ページごとの高さを使う（12-27）
             const GAP = 20;
-            if (currentBackground.type === 'pdf') {
-                originalPageHeight = window.pdfViewport1.height * savedScale;
-            }
+            const pageTops = (scale) => {
+                let y = 0;
+                return (window.pdfPageSizes || []).map(s => { const top = y; y += s.height * scale + GAP; return top; });
+            };
+            const isPdf = currentBackground.type === 'pdf';
+            const oldTops = isPdf ? pageTops(savedScale) : [], newTops = isPdf ? pageTops(bgScale) : [];
 
             if (projectData.elements) {
                 projectData.elements = projectData.elements.map(el => {
                     if (el.left) el.left = (parseFloat(el.left) * scaleRatio) + 'px';
                     if (el.top) {
                         let oldTop = parseFloat(el.top);
-                        if (currentBackground.type === 'pdf' && originalPageHeight > 0) {
-                            const k = Math.floor(oldTop / (originalPageHeight + GAP));
-                            const oldTopWithoutGaps = oldTop - (k * GAP);
-                            const newTopWithoutGaps = oldTopWithoutGaps * scaleRatio;
-                            el.top = (newTopWithoutGaps + (k * GAP)) + 'px';
+                        if (oldTops.length) {
+                            // ページの境目にまたがる物は、真ん中がある方のページに付ける
+                            const mid = oldTop + (parseFloat(el.height) || parseFloat(el.boxHeight) || 0) / 2;
+                            let k = 0;
+                            while (k + 1 < oldTops.length && oldTops[k + 1] <= mid) k++;
+                            el.top = (newTops[k] + (oldTop - oldTops[k]) * scaleRatio) + 'px';
                         } else {
                             el.top = (oldTop * scaleRatio) + 'px';
                         }
