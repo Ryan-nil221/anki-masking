@@ -197,6 +197,14 @@ body:has(#restore-banner) #feedback-balloon{display:none!important}
 @media (hover:none){
 #floating-top-left,#floating-bottom-right,#floating-tools-container .tool-switch,#btn-focus-mode{transform:none!important;-webkit-backface-visibility:visible!important;backface-visibility:visible!important}
 :is(#q#q,#floating-top-left,#floating-bottom-right,#btn-focus-mode){-webkit-clip-path:inset(1px round 99px);clip-path:inset(1px round 99px);border-radius:99px!important;box-shadow:inset 0 0 0 2px var(--line)!important}
+/* 左の道具の帯（12-27 ラヤンさんの本番の画面で右上・右下の角に線）：出っ張りが帯の外へ出るので、面は別の板（::before）に描いて1px内側で切り抜き、
+   出っ張りの無い間は帯ごと切り抜く。どちらの時も見える形は同じなので、開く時に帯は動かない */
+#floating-tools-container:is(#q#q#q,*) .tool-switch{z-index:0;box-shadow:inset 0 0 0 2px var(--line)!important}
+body:not(.compact-ui) #floating-tools-container:is(#q#q#q,*) .tool-switch{background:transparent!important;box-shadow:none!important}
+body:not(.compact-ui) #floating-tools-container:is(#q#q#q,*) .tool-switch::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:27px;background:var(--w);box-shadow:inset 0 0 0 2px var(--line);-webkit-clip-path:inset(1px round 26px);clip-path:inset(1px round 26px)}
+/* 設定が開いている間は、帯の右端を設定の板まで届かせる（切り抜いた1px から紙の白が線に見えるため） */
+body:not(.compact-ui) #floating-tools-container:is(#q#q#q,*).look-drop-on .tool-switch::before{right:-1.5px}
+#floating-tools-container:is(#q#q#q,*):not(.look-drop-on) .tool-switch{-webkit-clip-path:inset(1px round 26px);clip-path:inset(1px round 26px)}
 }
 
 /* 問い合わせの吹き出し（12-27 ラヤンさん）：復元の知らせと同じ白い面に細い線、1行。上の三角は残す。出すのは最初の1回だけ（build.py が 88-feedback.js を直す） */
