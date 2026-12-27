@@ -374,6 +374,9 @@
            そのぶんスクロールの範囲が余り、縮小するほど紙の下に空白が増えていた
            （70%で一番下まで送ると紙が画面から消える・Rayan様の報告）。
            絶対配置にして流れから外し、スクロールの範囲は入れ物の大きさだけで決める。 */
+        /* 倍率で変わる値を使うのは紙の上の部品だけ。ページの中（何千もの文字）へ伝えると、
+           倍率が変わるたびに全部計算し直すので、ここで止める（12-27） */
+        #pdf-container { --uz: 1; --ps: 1; --hs: 1; --wrap-m: 0px; --wrap-w: 0px; --wrap-h: 0px; }
         #workspace { --uz: 1; --ps: 1; --hs: 1; position: relative; display: inline-block; box-shadow: 0 8px 25px rgba(0,0,0,0.1); user-select: none; transform-origin: top left; background-color: white; border-radius: var(--r-sm); }
 
         .floating-ui {

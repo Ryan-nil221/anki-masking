@@ -212,9 +212,13 @@
 
                 // 文字の層も裏で組んでから入れ替える（組んでいる間に選べる文字が消えないように）
                 const textLayerDiv = pageDiv.querySelector('.textLayer');
+                // 文字の層は倍率によらず同じなので、拡大縮小の後の描き直しでは組み直さない（12-27）
+                const keepText = pageDiv.dataset.rendered === "true" && !heightChanged && textLayerDiv.childNodes.length > 0;
                 const nextLayer = document.createElement('div');
-                const textContent = await page.getTextContent();
-                await pdfjsLib.renderTextLayer({ textContentSource: textContent, container: nextLayer, viewport: viewport, textDivs: [] }).promise;
+                if (!keepText) {
+                    const textContent = await page.getTextContent();
+                    await pdfjsLib.renderTextLayer({ textContentSource: textContent, container: nextLayer, viewport: viewport, textDivs: [] }).promise;
+                }
                 if (pageDiv._renderSeq !== seq) return;
 
                 // 既に絵がある時（拡大縮小の後）は、新しい絵を上に重ねて短くフェードさせてから写す。
@@ -236,7 +240,7 @@
                 textLayerDiv.style.width = viewport.width + 'px';
                 textLayerDiv.style.height = viewport.height + 'px';
                 textLayerDiv.style.setProperty('--scale-factor', viewport.scale);
-                textLayerDiv.replaceChildren(...nextLayer.childNodes);
+                if (!keepText) textLayerDiv.replaceChildren(...nextLayer.childNodes);
 
                 // 手描きレイヤー（SVG）はベクターなのでズームで再描画不要。viewBoxだけ保証し、内容を再構築。
                 const drawSvg = pageDiv.querySelector('.drawing-svg');
@@ -359,8 +363,11 @@
                         if (window.pageReleaseObserver) window.pageReleaseObserver.disconnect();
                         window.pageReleaseObserver = new IntersectionObserver((entries) => {
                             entries.forEach(entry => {
-                                if (entry.isIntersecting) return;
                                 const div = entry.target;
+                                // 遠いページは描かせない。白い紙だけでも、ページの多い資料では指の拡大縮小のたびに
+                                // 全ページを描き直すことになり、iPhone で重い（12-27 ラヤンさん）。大きさと場所はそのまま残る
+                                div.style.visibility = entry.isIntersecting ? '' : 'hidden';
+                                if (entry.isIntersecting) return;
                                 if (div.dataset.rendered !== "true" || div.dataset.rendering === "true") return;
                                 const canvas = div.querySelector('canvas:not(.drawing-canvas)');
                                 if (canvas) { canvas.width = 0; canvas.height = 0; }

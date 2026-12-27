@@ -30,6 +30,7 @@
             // 描きかけを畳んでからピンチへ。1本目の指で描き始めた線は残さない（10-27 Rayan様。
             // ペンのまま2本指で送ると、1本目の指が触れた所に点が残っていた）
             abortCurrentAction(true);
+            cancelZoomRedraw();   // 前の拡大縮小の描き直しが残っていると、指の動きが引っかかる
             focusTapMask = null; focusTapStart = null; // 2本指はめくりではない
             touchGestureActive = true;
             const r = workspaceContainer.getBoundingClientRect();
@@ -45,8 +46,16 @@
             for (const [id, p] of activeTouches) {
                 if (now - p.t > 3000) activeTouches.delete(id);
             }
-            if (activeTouches.size < 2) { touchGesture = null; }
+            if (activeTouches.size < 2) finishPinch();
             if (activeTouches.size === 0) touchGestureActive = false;
+        }
+        // 2本指が終わった。拡大縮小していたら、ここで倍率とスクロールを確定する
+        function finishPinch() {
+            const g = touchGesture;
+            touchGesture = null;
+            if (!g || g.rotate) return;
+            if (g.zooming) pinchZoomEnd(g.zooming);
+            else scheduleZoomRedraw();   // 送っただけの時は、始める時に止めた描き直しを戻す
         }
         document.addEventListener('pointerdown', function (e) {
             if (e.pointerType !== 'touch') return;
@@ -95,9 +104,10 @@
             if (m.d > 1 && g.startDist > 1) {
                 if (!g.zooming && Math.abs(m.d / g.startDist - 1) > PINCH_START_RATIO) {
                     // 拡大を始めた所を起点にし直す。起点を変えないと、遊びの分だけ倍率が跳ぶ
-                    g.zooming = true; g.startDist = m.d; g.startZoom = zoomLevel;
+                    g.startDist = m.d; g.startZoom = zoomLevel;
+                    g.zooming = pinchZoomStart(midX, midY);
                 }
-                if (g.zooming) setZoom(g.startZoom * (m.d / g.startDist), midX, midY);
+                if (g.zooming) { pinchZoomMove(g.zooming, g.startZoom * (m.d / g.startDist), midX, midY); return; }
             }
             // 中点の移動ぶんだけ紙を動かす（2本指ドラッグ＝スクロール）
             workspaceContainer.scrollLeft -= (midX - g.prevMidX);
@@ -117,7 +127,7 @@
                 // 2本指で回し終えたら、元に戻せるよう履歴に積む
                 if (touchGesture && touchGesture.rotate && touchGesture.rotate.moved
                     && window.elRotation(touchGesture.rotate.el) !== touchGesture.rotate.startDeg) window.saveState();
-                touchGesture = null;
+                finishPinch();
             }
             if (activeTouches.size === 0) touchGestureActive = false;
         }

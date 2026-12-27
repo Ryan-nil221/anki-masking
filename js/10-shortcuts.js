@@ -1012,23 +1012,28 @@
         // （136ページの資料・Rayan様の報告）。
         const CLIP_MARGIN_OK = !!(window.CSS && CSS.supports && CSS.supports('overflow', 'clip')
             && CSS.supports('overflow-clip-margin', '1px'));
+        // 紙の周りに置く余白。拡大縮小の途中（pinchZoomMove）でも同じ式を使う
+        function workspaceSlack(containerW, containerH, scaledW, scaledH) {
+            // コンテンツが大きくても四方にパンの余地を残す。
+            // 固定値のままだとスマホでは余白だけで画面が埋まり、紙が画面外へ出るので幅に応じて縮める。
+            const PAD_X = Math.min(250, containerW * 0.25);
+            const PAD_Y = Math.min(140, containerH * 0.25);
+            // 余白は**左右・上下の両方**に置く。以前は marginLeft/marginTop だけで、
+            // 右と上に余地が無かった＝紙を左（や上）へ動かせなかった（Rayan様の報告・08-03）。
+            // 紙が画面より小さい時は、はみ出す分の半分を両側に足して中央に置けるようにする。
+            return {
+                slackX: PAD_X + Math.max(0, (containerW - scaledW) / 2),
+                slackY: PAD_Y + Math.max(0, (containerH - scaledH) / 2),
+                bottom: 200   // 最下部がツールバーに隠れないよう下へスクロールできる余地
+            };
+        }
         function refreshWorkspaceBounds() {
             const containerW = workspaceContainer.clientWidth;
             const containerH = workspaceContainer.clientHeight;
             const newScaledW = workspace.offsetWidth * zoomLevel;
             const newScaledH = workspace.offsetHeight * zoomLevel;
 
-            const BOTTOM_SLACK = 200; // 最下部がツールバーに隠れないよう下へスクロールできる余地
-            // コンテンツが大きくても四方にパンの余地を残す。
-            // 固定値のままだとスマホでは余白だけで画面が埋まり、紙が画面外へ出るので幅に応じて縮める。
-            const PAD_X = Math.min(250, containerW * 0.25);
-            const PAD_Y = Math.min(140, containerH * 0.25);
-
-            // 余白は**左右・上下の両方**に置く。以前は marginLeft/marginTop だけで、
-            // 右と上に余地が無かった＝紙を左（や上）へ動かせなかった（Rayan様の報告・08-03）。
-            // 紙が画面より小さい時は、はみ出す分の半分を両側に足して中央に置けるようにする。
-            const slackX = PAD_X + Math.max(0, (containerW - newScaledW) / 2);
-            const slackY = PAD_Y + Math.max(0, (containerH - newScaledH) / 2);
+            const { slackX, slackY, bottom: BOTTOM_SLACK } = workspaceSlack(containerW, containerH, newScaledW, newScaledH);
 
             const fullW = newScaledW + slackX;
             const fullH = newScaledH + slackY + BOTTOM_SLACK;
@@ -1071,8 +1076,8 @@
             workspace.style.transform = `scale(${zoomLevel})`;
             // 掴みしろと取っ手は画面上の太さを一定にする（09-24 Rayan様）。
             // 紙と一緒に伸び縮みすると、縮小時は細すぎて掴めず、拡大時は遠くから掴めてしまう。
+            window.refreshHandleScale();   // 中で紙の幅を測るので、--uz より先（後にすると計算し直しが1回増える）
             workspace.style.setProperty('--uz', String(1 / (zoomLevel || 1)));
-            window.refreshHandleScale();
             zoomText.innerText = Math.round(zoomLevel * 100) + '%';
             
             const { newMarginLeft, newMarginTop } = refreshWorkspaceBounds();
@@ -1082,18 +1087,63 @@
             
             updateBrushCursor(); 
 
-            clearTimeout(zoomTimeout);
-            zoomTimeout = setTimeout(() => {
+            scheduleZoomRedraw();
+        }
+
+        // 拡大縮小が止まったら、見ているページと前後を今の倍率で細かく描き直す。
+        // 見ているページから1枚ずつ描く。途中でまた拡大縮小が始まったら、残りはやめる（12-27）
+        let zoomRedrawSeq = 0;
+        function cancelZoomRedraw() { clearTimeout(zoomTimeout); zoomRedrawSeq++; }
+        function scheduleZoomRedraw() {
+            cancelZoomRedraw();
+            const seq = zoomRedrawSeq;
+            zoomTimeout = setTimeout(async () => {
                 workspace.style.willChange = '';
-                if (currentBackground && currentBackground.type === 'pdf' && typeof renderPdfPageAsync === 'function') {
-                    const currentP = parseInt(pageInput.value);
-                    for(let i = Math.max(1, currentP - 1); i <= Math.min(totalPdfPages, currentP + 1); i++) {
-                        const pDiv = document.getElementById(`pdf-page-${i}`);
-                        if (pDiv) renderPdfPageAsync(pDiv, zoomLevel);
-                    }
-                }
                 // 画像モードの手描きはSVGベクターのため、ズームでの再描画は不要
+                if (!(currentBackground && currentBackground.type === 'pdf' && typeof renderPdfPageAsync === 'function')) return;
+                const currentP = parseInt(pageInput.value);
+                for (const i of [currentP, currentP + 1, currentP - 1]) {
+                    if (seq !== zoomRedrawSeq) return;
+                    const pDiv = document.getElementById(`pdf-page-${i}`);
+                    if (pDiv) await renderPdfPageAsync(pDiv, zoomLevel);
+                }
             }, 200);   // 裏で描いてから差し替えるので、待ちを詰めても白く抜けない（10-11）
+        }
+
+        // 指2本の拡大縮小（12-27 ラヤンさん「ズームする時重い」）。
+        // setZoom を1コマごとに呼ぶと、全ページの見た目と置き場所を毎回計算し直すので、ページの多い資料で固まる。
+        // 指が動いている間は紙を1枚の絵として伸び縮みさせるだけにし、倍率とスクロールは指を離した時に1回だけ決める。
+        function pinchZoomStart(fx, fy) {
+            const mL = parseFloat(workspaceWrapper.style.marginLeft) || 0, mT = parseFloat(workspaceWrapper.style.marginTop) || 0;
+            const sL = workspaceContainer.scrollLeft, sT = workspaceContainer.scrollTop;
+            const g = {
+                cw: workspaceContainer.clientWidth, ch: workspaceContainer.clientHeight,
+                w: workspace.offsetWidth, h: workspace.offsetHeight,
+                left: mL - sL, top: mT - sT,                                   // 今の紙の左上（画面の上で）
+                x: (sL + fx - mL) / zoomLevel, y: (sT + fy - mT) / zoomLevel,  // 指の間にある紙の点
+                zoom: zoomLevel, sL, sT
+            };
+            workspace.style.willChange = 'transform';
+            workspaceWrapper.style.overflow = 'visible';   // 入れ物は元の大きさのままなので、伸びた紙を切らせない
+            return g;
+        }
+        function pinchZoomMove(g, zoom, fx, fy) {
+            const z = Math.max(0.2, Math.min(5, zoom));
+            // 指を離した後と同じ余白とスクロールの端で止める（離した時に紙が跳ばないように）
+            const { slackX, slackY, bottom } = workspaceSlack(g.cw, g.ch, g.w * z, g.h * z);
+            const maxL = g.w * z + slackX * 2 - g.cw, maxT = g.h * z + slackY * 2 + bottom - g.ch;
+            g.zoom = z;
+            g.sL = Math.max(0, Math.min(maxL, g.x * z + slackX - fx));
+            g.sT = Math.max(0, Math.min(maxT, g.y * z + slackY - fy));
+            workspace.style.transform = `translate(${slackX - g.sL - g.left}px, ${slackY - g.sT - g.top}px) scale(${z})`;
+            const label = Math.round(z * 100) + '%';
+            if (zoomText.textContent !== label) zoomText.textContent = label;
+        }
+        function pinchZoomEnd(g) {
+            workspaceWrapper.style.overflow = '';
+            setZoom(g.zoom);
+            workspaceContainer.scrollLeft = g.sL;
+            workspaceContainer.scrollTop = g.sT;
         }
 
         // 紙を見やすい位置へ置く。読み込み直後とズームリセットで使う。
