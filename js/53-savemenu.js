@@ -42,7 +42,7 @@
     // その時だけリンクを横取りして中身を受け取る（89-newdoc.js と同じやり方）
     async function captureDownload(fn) {
         let got = null, gotName = null;
-        const grab = (a) => { if (!got) { gotName = a.download; got = fetch(a.href).then(r => r.blob()); } };
+        const grab = (a) => { if (!got) { gotName = a.download; got = linkToBlob(a.href); } };
         const A = HTMLAnchorElement.prototype;
         const origClick = A.click, hadOwnDispatch = Object.prototype.hasOwnProperty.call(A, 'dispatchEvent'), origDispatch = A.dispatchEvent;
         A.click = function () { if (this.download && this.href) { grab(this); return; } return origClick.apply(this, arguments); };

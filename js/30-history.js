@@ -92,6 +92,26 @@
             for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
             return out;
         }
+        // data: の文字列から中身を取り出す。Safari は大きい data: を fetch すると「Load failed」で断る
+        // （51MB の PDF が iPhone で開けなかった。12-27 ラヤンさん）ので、少しずつ自分で戻す
+        async function dataUrlToBuffer(url) {
+            const comma = url.indexOf(',');
+            if (!/;base64$/i.test(url.slice(0, comma))) return (await fetch(url)).arrayBuffer();
+            const start = comma + 1, len = url.length - start, step = 1 << 20;   // 4 の倍数で区切る
+            const pad = url.endsWith('==') ? 2 : url.endsWith('=') ? 1 : 0;
+            const out = new Uint8Array(Math.floor(len * 3 / 4) - pad);
+            let at = 0;
+            for (let i = 0; i < len; i += step) {
+                const bin = atob(url.slice(start + i, start + Math.min(len, i + step)));
+                for (let k = 0; k < bin.length; k++) out[at++] = bin.charCodeAt(k);
+            }
+            return out.buffer;
+        }
+        // ダウンロードのリンクの中身を受け取る。画像は data: で来るので、上と同じ理由で fetch しない
+        async function linkToBlob(href) {
+            if (!href.startsWith('data:')) return (await fetch(href)).blob();
+            return new Blob([await dataUrlToBuffer(href)], { type: href.slice(5, href.indexOf(';')) });
+        }
         // 印は先頭に付ける。gz: は圧縮あり、raw: は圧縮なし（古いブラウザ向けの退避）
         async function packProjectPayload(obj) {
             const bytes = new TextEncoder().encode(JSON.stringify(obj));
@@ -125,12 +145,12 @@
             try {
                 let doc;
                 if (currentBackground.type === 'pdf') {
-                    const bytes = await (await fetch(currentBackground.dataURL)).arrayBuffer();
+                    const bytes = await dataUrlToBuffer(currentBackground.dataURL);
                     doc = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true });
                 } else {
                     // 画像は1ページのPDFに入れる。原寸のまま入れるので画質は落ちない
                     doc = await PDFLib.PDFDocument.create();
-                    const bytes = await (await fetch(currentBackground.dataURL)).arrayBuffer();
+                    const bytes = await dataUrlToBuffer(currentBackground.dataURL);
                     const isPng = /^data:image\/png/i.test(currentBackground.dataURL);
                     const img = isPng ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
                     const page = doc.addPage([img.width, img.height]);

@@ -143,7 +143,7 @@
             // 保存の本体が押すダウンロードのリンクを横取りして、中身だけ受け取る
             const captureDownload = async (fn) => {
                 let got = null;
-                const grab = (a) => { if (!got) got = fetch(a.href).then(r => r.blob()); };
+                const grab = (a) => { if (!got) got = linkToBlob(a.href); };
                 const A = HTMLAnchorElement.prototype;
                 const origClick = A.click, hadOwnDispatch = Object.prototype.hasOwnProperty.call(A, 'dispatchEvent'), origDispatch = A.dispatchEvent;
                 A.click = function () { if (this.download && this.href) { grab(this); return; } return origClick.apply(this, arguments); };

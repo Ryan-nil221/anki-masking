@@ -437,7 +437,7 @@
         // 貼り込んだ画像＝原寸で埋め込み。回転・CropBoxはページ毎の1枚のCTMで吸収する。
         async function exportPdfVector(state, loadingOverlay) {
             const L = PDFLib;
-            const srcBytes = await (await fetch(currentBackground.dataURL)).arrayBuffer();
+            const srcBytes = await dataUrlToBuffer(currentBackground.dataURL);
             const outDoc = await L.PDFDocument.load(srcBytes, { ignoreEncryption: true });
             const outPages = outDoc.getPages();
 

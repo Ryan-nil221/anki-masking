@@ -618,11 +618,13 @@
 
     async function openFile(id) {
         const loading = document.getElementById('loading-overlay');
+        let received = false;   // 受け取れた後の失敗は、通信でなく中身の問題
         close();
         try {
             if (loading) { showProgress('Google ドライブから読み込み中', 0); creep(0.04); loading.style.display = 'flex'; }
             const m = await meta(id);
             const body = await download(id, m.size);
+            received = true;
             hideProgress();
             setLoadingDetail('データを復元中...');
             const kind = /\.pdf$/i.test(m.name) ? 'pdf' : 'amk';
@@ -647,6 +649,7 @@
             window.track('open_document', { method: 'drive' });
         } catch (err) {
             if (err instanceof SyntaxError) alert('このファイルを読み込めませんでした。壊れている可能性があります。');
+            else if (received && !(err && err.code)) { console.error(err); alert('ドライブから受け取れましたが、このファイルを開けませんでした。\nページを読み直してもう一度試すか、別の端末で開いてください。'); }
             else explain(err);
         } finally {
             hideProgress();
