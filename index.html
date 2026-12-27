@@ -12,9 +12,11 @@
             var s = Math.min(screen.width, screen.height);
             if (!(s < 600 && window.matchMedia && matchMedia('(pointer: coarse)').matches)) return;
             var meta = document.querySelector('meta[name="viewport"]');
+            // 最初の倍率と下限も決める。上限だけだと iPhone の Safari が画面の半分まで縮め、指でも戻せない（12-27 ラヤンさん）
+            var z = Math.ceil(s / 620 * 10000) / 10000;
             var portrait = matchMedia('(orientation: portrait)');
             function apply() {
-                meta.setAttribute('content', portrait.matches ? 'width=620, maximum-scale=' + (Math.ceil(s / 620 * 10000) / 10000) + ', user-scalable=no, viewport-fit=cover' : 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');
+                meta.setAttribute('content', portrait.matches ? 'width=620, initial-scale=' + z + ', minimum-scale=' + z + ', maximum-scale=' + z + ', user-scalable=no, viewport-fit=cover' : 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');
                 document.documentElement.classList.toggle('phone-desktop', portrait.matches);
                 window.dispatchEvent(new Event('phonedesktopchange'));
             }
