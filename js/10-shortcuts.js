@@ -277,7 +277,7 @@
                 pasteCount++;
                 dx = dy = 12 * pasteCount;
             }
-            copy.points = copy.points.map(p => ({ x: p.x + dx, y: p.y + dy }));
+            placeStroke(copy, copy, p => ({ x: p.x + dx, y: p.y + dy }));
             window.canvasDrawings[idx].push(copy);
             window.deselectCurrent();
             selectedStroke = { svg, index: window.canvasDrawings[idx].length - 1 };
@@ -439,6 +439,7 @@
                 const hadSelection = selectedElements.length > 0 || !!selectedStroke;
                 window.deselectCurrent();
                 drawingBox.style.display = 'none'; drawingBox.style.backgroundColor = ''; selectionBox.style.display = 'none';
+                clearLiveErase();
                 if (liveStrokePath && liveStrokePath.parentNode) liveStrokePath.parentNode.removeChild(liveStrokePath);
                 action = null; liveStrokePath = null; freehandScale = null; strokeScale = null;
                 window.track('escape', { source: 'keyboard', state: hadSelection ? 'deselect' : (currentTool === 'select' ? 'none' : 'to_select_tool') });
@@ -598,6 +599,11 @@
         function applyWidthToSelection(width) {
             const w = parseFloat(width);
             if (!isFinite(w)) return;
+            // ペン・消しゴムの太さは、これから書く分だけに効かせる（ペンのまま貼り付けた線が選ばれている時も）
+            if (currentTool === 'pen') {
+                if (selectedElements.length > 0 || selectedStroke || selectedStrokes.length) window.deselectCurrent();
+                return;
+            }
             let changed = false;
             if (selectedStroke) {
                 const cmd = currentStrokeCmd();
@@ -865,7 +871,8 @@
                 if (window.openProps) window.openProps();
                 updateToolbar();
                 applyToolClasses();
-                if (selectedElements.length > 0) window.deselectCurrent();
+                // ペンの線の選択も外す。残っていると、太さや色を変えた時にその線まで変わる（12-27 ラヤンさん）
+                if (selectedElements.length > 0 || selectedStroke || selectedStrokes.length) window.deselectCurrent();
                 if (window.updateToolsHeightVar) window.updateToolsHeightVar();
             });
         });
@@ -905,6 +912,7 @@
         document.querySelectorAll('input[name="shapeFill"]').forEach(radio => { radio.addEventListener('change', () => { updateToolbar(); }); });
         penModeRadios.forEach(radio => { radio.addEventListener('change', (e) => {
             window.track('select_tool', { tool: (e.target.value === 'eraser' ? 'eraser' : 'pen'), source: 'button' });
+            if (selectedElements.length > 0 || selectedStroke || selectedStrokes.length) window.deselectCurrent();
             updateToolbar();
         }); });
         

@@ -516,6 +516,7 @@
         // discard＝描きかけのペンの線を残さずに捨てる（2本指の操作に移る時）
         function abortCurrentAction(discard) {
             if (!action) return;
+            clearLiveErase();
             if (action === 'draw_pen' && activeDrawSvg && discard === true) {
                 if (liveStrokePath && liveStrokePath.parentNode) liveStrokePath.parentNode.removeChild(liveStrokePath);
             } else if (action === 'draw_pen' && activeDrawSvg) {

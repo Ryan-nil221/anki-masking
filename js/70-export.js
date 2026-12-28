@@ -501,6 +501,7 @@
                 const cmds = state.canvasCommandsArray[i - 1] || [];
                 if (cmds.length > 0) {
                     const needsRaster = cmds.some(c => c.tool && c.tool !== 'pen');
+                    const cutBox = [-10, -10, dispW + 10, dispH + 10];
                     if (needsRaster) {
                         // ペン点はページ内ローカルpx。高精細のためスクリーンpxをST倍で焼く。
                         const pcv = document.createElement('canvas');
@@ -518,6 +519,23 @@
                             const o = (cmd.opacity === undefined) ? 1 : parseFloat(cmd.opacity);
                             const seg = [L.pushGraphicsState()];
                             if (o < 1) seg.push(L.setGraphicsState(getAlpha(o)));
+                            if (cmd.cuts && cmd.cuts.length) {
+                                // 消した跡：白い地に黒で跡を描いた型（ソフトマスク）で線を抜く。線はベクターのまま残る
+                                const n = (v) => (+v).toFixed(3);
+                                const ops = ['1 g', `${cutBox[0]} ${cutBox[1]} ${n(dispW + 20)} ${n(dispH + 20)} re f`, '0 G 1 J 1 j'];
+                                cmd.cuts.forEach(c => {
+                                    const q = c.points.length > 1 ? c.points : [c.points[0], { x: c.points[0].x + 0.01, y: c.points[0].y }];
+                                    ops.push(`${n(c.width)} w`, q.map((p, k) => `${n(p.x)} ${n(p.y)} ${k ? 'l' : 'm'}`).join(' '), 'S');
+                                });
+                                const ctx = outDoc.context;
+                                const form = ctx.register(ctx.stream(ops.join('\n'), {
+                                    Type: 'XObject', Subtype: 'Form', BBox: cutBox, Resources: {},
+                                    Group: { Type: 'Group', S: 'Transparency', CS: 'DeviceGray' }
+                                }));
+                                seg.push(L.setGraphicsState(outPage.node.newExtGState('GS', ctx.register(ctx.obj({
+                                    Type: 'ExtGState', SMask: { Type: 'Mask', S: 'Luminosity', G: form }
+                                })))));
+                            }
                             seg.push(L.setStrokingColor(L.rgb(col.r, col.g, col.b)), L.setLineWidth(cmd.width), L.setLineCap(L.LineCapStyle.Round), L.setLineJoin(L.LineJoinStyle.Round));
                             seg.push(L.moveTo(pts[0].x, pts[0].y));
                             if (pts.length < 3) {

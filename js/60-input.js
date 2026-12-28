@@ -271,7 +271,7 @@
                     action = 'scale_stroke';
                     strokeScale = {
                         anchor: { ...anchor },
-                        orig: cmd.points.map(p => ({ ...p })),
+                        orig: { points: cmd.points, cuts: cmd.cuts },
                         baseDx: moving.x - anchor.x,
                         baseDy: moving.y - anchor.y
                     };
@@ -601,7 +601,14 @@
                     liveStrokePath.setAttribute('stroke', 'rgba(140,140,140,0.6)'); // 消しゴムのプレビュー
                 }
                 liveStrokePath.setAttribute('d', livePathStart(rawPenPoints[0]));
-                activeDrawSvg.appendChild(liveStrokePath);
+                // 消しゴムは、なぞっている間も実際に消えて見えるようにする（12-27 ラヤンさん）。
+                // 古い作業データの手描きが混じる時は、灰色の跡を見せて離した時に消す
+                clearLiveErase();
+                if (actualTool === 'eraser' && canLiveErase(activeDrawSvg)) {
+                    liveStrokePath.setAttribute('stroke', 'black');
+                    liveStrokePath._erase = true;
+                    liveErase(activeDrawSvg, liveStrokePath);
+                } else activeDrawSvg.appendChild(liveStrokePath);
             } else if (currentTool === 'select') {
                 // まずペン線のクリック選択を試す（当たれば移動開始、外れたら範囲選択）
                 const hitStroke = findStrokeAt(e);
@@ -609,7 +616,7 @@
                     selectStroke(hitStroke);
                     const loc = eventToSvgLocal(hitStroke.svg, e);
                     const cmd = currentStrokeCmd();
-                    strokeMoveStart = { x: loc.x, y: loc.y, orig: cmd.points.map(p => ({ ...p })) };
+                    strokeMoveStart = { x: loc.x, y: loc.y, orig: { points: cmd.points, cuts: cmd.cuts } };
                     action = 'move_stroke';
                     e.preventDefault();
                     return;
@@ -702,7 +709,7 @@
                 const loc = eventToSvgLocal(selectedStroke.svg, e);
                 const dx = loc.x - strokeMoveStart.x, dy = loc.y - strokeMoveStart.y;
                 const cmd = currentStrokeCmd();
-                if (cmd) { cmd.points = strokeMoveStart.orig.map(p => ({ x: p.x + dx, y: p.y + dy })); reRenderStrokeSvg(); }
+                if (cmd) { placeStroke(cmd, strokeMoveStart.orig, p => ({ x: p.x + dx, y: p.y + dy })); reRenderStrokeSvg(); }
             } else if (action === 'draw_shape' && currentDrawingShape) {
                 let minX = Math.min(startX, currentX);
                 let minY = Math.min(startY, currentY);
@@ -742,7 +749,8 @@
                 const tf = endpointTransform(anchor, baseDx, baseDy, loc.x, loc.y);
                 const cmd = currentStrokeCmd();
                 if (cmd) {
-                    cmd.points = orig.map(tf);
+                    const o = tf(anchor), q = tf({ x: anchor.x + 1, y: anchor.y });
+                    placeStroke(cmd, orig, tf, Math.hypot(q.x - o.x, q.y - o.y));
                     reRenderStrokeSvg();
                 }
             } else if (action === 'scale_freehand' && freehandScale) {
@@ -761,6 +769,7 @@
                 const localY = (e.clientY - svgRect.top) * sy;
                 rawPenPoints.push({x: localX, y: localY});
                 liveStrokePath.setAttribute('d', livePathAppend(rawPenPoints));
+                if (liveStrokePath._erase) liveErase(activeDrawSvg, liveStrokePath);
             } else if (action === 'move' && (startRects.length > 0 || strokesDrag)) {
                 let dx = currentX - startX; let dy = currentY - startY;
                 // 写真だけを動かす時は、紙の外まで追う（10-19 Rayan様）。押さえた指の位置を紙の中に
@@ -1089,6 +1098,7 @@
                 strokeScale = null;
                 stateChanged = true;
             } else if (action === 'draw_pen') {
+                clearLiveErase();
                 if (liveStrokePath && liveStrokePath.parentNode) liveStrokePath.parentNode.removeChild(liveStrokePath);
                 if (activeDrawSvg && activeCanvasIndex != null) {
                     const idx = parseInt(activeCanvasIndex);
@@ -1132,8 +1142,8 @@
             else if (action === 'move_stroke') {
                 if (strokeMoveStart) {
                     const cmd = currentStrokeCmd();
-                    if (cmd && cmd.points[0] && strokeMoveStart.orig[0]) {
-                        const moved = Math.hypot(cmd.points[0].x - strokeMoveStart.orig[0].x, cmd.points[0].y - strokeMoveStart.orig[0].y);
+                    if (cmd && cmd.points[0] && strokeMoveStart.orig.points[0]) {
+                        const moved = Math.hypot(cmd.points[0].x - strokeMoveStart.orig.points[0].x, cmd.points[0].y - strokeMoveStart.orig.points[0].y);
                         if (moved >= 1) stateChanged = true;
                     }
                 }

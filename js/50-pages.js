@@ -735,7 +735,8 @@
                         return {
                             ...cmd,
                             width: cmd.width * scaleRatio,
-                            points: cmd.points.map(p => ({ x: p.x * scaleRatio, y: p.y * scaleRatio }))
+                            points: cmd.points.map(p => ({ x: p.x * scaleRatio, y: p.y * scaleRatio })),
+                            ...(cmd.cuts ? { cuts: cmd.cuts.map(c => ({ width: c.width * scaleRatio, points: c.points.map(p => ({ x: p.x * scaleRatio, y: p.y * scaleRatio })) })) } : {})
                         };
                     });
                 });

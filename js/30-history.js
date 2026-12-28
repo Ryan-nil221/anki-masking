@@ -327,6 +327,8 @@
             const shrank = Object.keys(pc).find(k => (pc[k] || 0) > (nc[k] || 0));
             if (shrank) return 'delete';
 
+            const cutsIn = (pages) => (pages || []).reduce((n, page) => n + (page || []).reduce((k, c) => k + ((c && c.cuts) ? c.cuts.length : 0), 0), 0);
+            if (cutsIn(next.canvasCommandsArray) > cutsIn(prev.canvasCommandsArray)) return 'eraser';
             if (ns > ps) return strokeToolAdded(prev, next);
             if (ns < ps) return 'eraser';
 

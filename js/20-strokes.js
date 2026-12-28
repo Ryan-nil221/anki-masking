@@ -42,6 +42,12 @@
             return `${livePathPrefix} L ${p.x} ${p.y}`;
         }
 
+        // 消した跡の形。判定（distToPolyline）と同じく、点を直線でつなぐ
+        function cutPathD(pts) {
+            if (pts.length === 1) return `M ${pts[0].x} ${pts[0].y} L ${pts[0].x + 0.01} ${pts[0].y}`;
+            return pts.map((p, i) => `${i ? 'L' : 'M'} ${p.x} ${p.y}`).join(' ');
+        }
+
         // 手描きSVGレイヤーを生成（viewBoxはページのCSS座標系）
         function createDrawSVG(vw, vh) {
             const svg = document.createElementNS(SVGNS, 'svg');
@@ -64,8 +70,16 @@
             const uid = svg.dataset.uid;
 
             const layers = [];
-            let layerCount = 0;
+            let layerCount = 0, cutCount = 0;
+            // ページ全体の抜き型が要るのは、古い作業データの消しゴム命令がある時だけ。無いのに付けると、
+            // 書き込みの無いページまで描くたびに重くなる（12-27 スマホ）
+            const needMask = (cmds || []).some(c => c.tool !== 'pen' && c.tool !== 'legacy_base64');
             function addLayer() {
+                if (!needMask) {
+                    const g = document.createElementNS(SVGNS, 'g');
+                    svg.appendChild(g);
+                    return { g };
+                }
                 const maskId = `dm-${uid}-${layerCount++}`;
                 const mask = document.createElementNS(SVGNS, 'mask');
                 mask.setAttribute('id', maskId);
@@ -113,7 +127,28 @@
                 if (!cmd.points || cmd.points.length === 0) return;
                 const d = strokePathD(cmd.points);
                 if (cmd.tool === 'pen') {
-                    current.g.appendChild(makePath(d, cmd.width, cmd.color, cmd.opacity));
+                    const path = makePath(d, cmd.width, cmd.color, cmd.opacity);
+                    path._box = pointsBBox(cmd.points, (parseFloat(cmd.width) || 1) / 2 + 1);
+                    // この線だけに効く抜き型。範囲は線のまわりだけにして軽くする。なぞっている間（liveErase）も同じ物を使う
+                    path._cutMask = () => {
+                        if (path._mask) return path._mask;
+                        const b = path._box, id = `dc-${uid}-${cutCount++}`;
+                        const m = document.createElementNS(SVGNS, 'mask');
+                        m.setAttribute('id', id);
+                        m.setAttribute('maskUnits', 'userSpaceOnUse');
+                        const box = document.createElementNS(SVGNS, 'rect');
+                        [m, box].forEach(n => {
+                            n.setAttribute('x', b.left); n.setAttribute('y', b.top);
+                            n.setAttribute('width', b.right - b.left); n.setAttribute('height', b.bottom - b.top);
+                        });
+                        box.setAttribute('fill', 'white');
+                        m.appendChild(box);
+                        defs.appendChild(m);
+                        path.setAttribute('mask', `url(#${id})`);
+                        return (path._mask = m);
+                    };
+                    if (cmd.cuts && cmd.cuts.length) cmd.cuts.forEach(c => path._cutMask().appendChild(makePath(cutPathD(c.points), c.width, 'black', 1)));
+                    current.g.appendChild(path);
                 } else {
                     // 消しゴム：既存の全レイヤーを黒で削り、以後の描画は新レイヤーへ
                     layers.forEach(layer => layer.mask.appendChild(makePath(d, cmd.width, 'black', 1)));
@@ -122,27 +157,34 @@
             });
         }
 
-        // ===== 消しゴム：その場でペン線を切る（消しゴムの跡を残さない） =====
-        // 消しゴムを「命令」として残す作りだと3つの実害が出た：
-        //   ①消した線を後で動かすと、切り跡が置き去りになって線が丸ごと復活する
-        //   ②消しゴムが通った場所に新しく引いた線まで切れて見える
-        //   ③範囲選択で「見えない消しゴムの線」まで選べてしまう
-        // なので消した時点でペン線の点列そのものを切り分け、消しゴムは何も残さない。
-        // （古い .amk に入っている eraser 命令は renderStrokesToSVG 側で従来どおり描ける）
-        function densifyPoints(pts, maxGap) {
-            if (!pts || pts.length < 2) return (pts || []).slice();
-            const out = [pts[0]];
-            for (let i = 1; i < pts.length; i++) {
-                const a = pts[i - 1], b = pts[i];
-                const n = Math.floor(Math.hypot(b.x - a.x, b.y - a.y) / maxGap);
-                for (let k = 1; k <= n; k++) {
-                    const t = k / (n + 1);
-                    out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
-                }
-                out.push(b);
-            }
-            return out;
+        // なぞっている間の消しゴム。触れた線の抜き型にだけ通り道を足す（ページ全体を描き直させない）
+        let liveEraseNodes = [];
+        function canLiveErase(svg) { return !svg.querySelector('mask[id^="dm-"], image'); }
+        function liveErase(svg, live) {
+            const w = parseFloat(live.getAttribute('stroke-width')), n = rawPenPoints.length;
+            const near = pointsBBox(rawPenPoints.slice(Math.max(0, n - 2)), w / 2);
+            svg.querySelectorAll('g > path').forEach(path => {
+                if (!path._box || path._live || !bboxOverlap(path._box, near)) return;
+                path._live = live.cloneNode();
+                path._cutMask().appendChild(path._live);
+                liveEraseNodes.push(path);
+            });
+            const d = live.getAttribute('d');
+            liveEraseNodes.forEach(path => path._live.setAttribute('d', d));
         }
+        // 途中でやめた時は、足した通り道を取り除いて元の見た目に戻す
+        function clearLiveErase() {
+            liveEraseNodes.forEach(path => { path._live.remove(); path._live = null; });
+            liveEraseNodes = [];
+        }
+
+        // ===== 消しゴム：通った形のとおりに、そこだけ消す（12-27 ラヤンさん） =====
+        // 線はベクターのまま、線ごとに「消した跡」（cuts：通り道と太さ）を持たせ、描く時にその形だけ抜く。
+        // 消しゴムを紙の側に残すと、①線を動かすと消した所が復活する ②後から引いた線まで切れる
+        // ③見えない消しゴムの線を選べてしまう、の3つが起きる。跡を線に持たせれば、線と一緒に動き、
+        // 後から引いた線には効かず、選ばれることも無い。線の幅いっぱいに消えた所では線を分け、
+        // 残った側を別々に動かせるようにする。全部消えた線は無くす。
+        // （古い .amk に入っている eraser 命令は renderStrokesToSVG 側で従来どおり描ける）
         function distToPolyline(p, pts) {
             if (!pts || !pts.length) return Infinity;
             if (pts.length === 1) return Math.hypot(p.x - pts[0].x, p.y - pts[0].y);
@@ -160,7 +202,7 @@
         function bboxOverlap(a, b) {
             return a.left <= b.right && a.right >= b.left && a.top <= b.bottom && a.bottom >= b.top;
         }
-        // 判定用に増やした点をそのまま残すとデータが膨らむので、見た目を変えない範囲で間引く
+        // 指やマウスの細かい点を、形を変えない範囲で間引く（消した跡は直線でつないで描くので、角も変わらない）
         function simplifyPoints(pts, eps) {
             if (pts.length < 3) return pts;
             let maxD = -1, maxI = 0;
@@ -174,20 +216,96 @@
             const right = simplifyPoints(pts.slice(maxI), eps);
             return left.slice(0, -1).concat(right);
         }
-        // 1本のペン線を消しゴムの通り道で切り、残った断片の命令を返す
-        function splitStrokeByEraser(cmd, eraserPts, radius) {
-            const pts = densifyPoints(cmd.points, 2);
-            const segs = [];
-            let run = [];
-            pts.forEach(p => {
-                if (distToPolyline(p, eraserPts) > radius) run.push(p);
-                else { if (run.length) segs.push(run); run = []; }
+        // 画面に描かれる曲線（strokePathD と同じ形）を、gap より細かい点の並びにする
+        function flattenStroke(pts, gap) {
+            if (pts.length < 2) return pts.map(p => ({ x: p.x, y: p.y }));
+            const out = [{ x: pts[0].x, y: pts[0].y }];
+            const line = (b) => {
+                const a = out[out.length - 1], n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / gap);
+                for (let k = 1; k <= n; k++) out.push({ x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n });
+            };
+            if (pts.length === 2) { line(pts[1]); return out; }
+            for (let i = 1; i < pts.length - 1; i++) {
+                const a = out[out.length - 1], q = pts[i];
+                const b = { x: (q.x + pts[i + 1].x) / 2, y: (q.y + pts[i + 1].y) / 2 };
+                const n = Math.ceil((Math.hypot(q.x - a.x, q.y - a.y) + Math.hypot(b.x - q.x, b.y - q.y)) / gap);
+                for (let k = 1; k <= n; k++) {
+                    const t = k / n, u = 1 - t;
+                    out.push({ x: u * u * a.x + 2 * u * t * q.x + t * t * b.x, y: u * u * a.y + 2 * u * t * q.y + t * t * b.y });
+                }
+            }
+            line(pts[pts.length - 1]);
+            return out;
+        }
+        // その点が、消した跡のどれかに入っているか。slack は消し残りの細い糸を拾わないための余裕
+        function insideCuts(p, cuts, slack) {
+            return cuts.some(c => {
+                const r = c.width / 2 + (slack || 0);
+                const b = c._b || pointsBBox(c.points, 0);
+                if (p.x < b.left - r || p.x > b.right + r || p.y < b.top - r || p.y > b.bottom + r) return false;
+                return distToPolyline(p, c.points) <= r;
             });
-            if (run.length) segs.push(run);
-            const wasDot = cmd.points.length === 1;
-            return segs
-                .filter(seg => seg.length >= 2 || wasDot)   // 1点だけの断片は消し残りのゴミになるので捨てる
-                .map(seg => Object.assign({}, cmd, { points: simplifyPoints(seg, 0.35) }));
+        }
+        // 1本のペン線から消しゴムの通った形を抜き、残った線の命令を返す
+        function eraseFromStroke(cmd, cut) {
+            const w = parseFloat(cmd.width) || 1, hw = w / 2;
+            const F = flattenStroke(cmd.points, 2);
+            const touch = (pts, c) => pts.some(p => insideCuts(p, [c], hw));
+            if (!touch(F, cut)) return [cmd];
+            const cuts = (cmd.cuts || []).concat(cut).map(c => ({ ...c, _b: pointsBBox(c.points, 0) }));
+            const near = (p) => cuts.filter(c => insideCuts(p, [c], hw));
+            const SL = 0.3, steps = Math.max(4, Math.ceil(w / 1.5));
+            const dirAt = (i) => {
+                const a = F[Math.max(0, i - 1)], b = F[Math.min(F.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+                return { x: (b.x - a.x) / l, y: (b.y - a.y) / l };
+            };
+            // 線を横に切った所が全部消えているか
+            const acrossGone = (i) => {
+                const n = near(F[i]); if (!n.length) return false;
+                const d = dirAt(i);
+                for (let k = 0; k <= steps; k++) {
+                    const o = -hw + w * k / steps;
+                    if (!insideCuts({ x: F[i].x - d.y * o, y: F[i].y + d.x * o }, n, SL)) return false;
+                }
+                return true;
+            };
+            // 点のまわりの丸が全部消えているか（線の端の丸み）
+            const discGone = (i) => {
+                const n = near(F[i]); if (!n.length) return false;
+                for (let r = 0; r <= 4; r++) for (let k = 0; k < 24; k++) {
+                    const a = k * Math.PI / 12, x = Math.cos(a) * hw * r / 4, y = Math.sin(a) * hw * r / 4;
+                    if (!insideCuts({ x: F[i].x + x, y: F[i].y + y }, n, SL)) return false;
+                }
+                return true;
+            };
+            const last = F.length - 1;
+            const gone = F.map((p, i) => (i === 0 || i === last) ? discGone(i) : acrossGone(i));
+            // 細い消しゴムで太い線を切った時など、切れ目が線の端の丸みより狭い所は分けない
+            // （分けると、丸みが切れ目の向こうへはみ出す）。見た目は跡で抜くので同じ
+            for (let i = 1; i < last; i++) {
+                if (!gone[i] || gone[i - 1]) continue;
+                let e = i; while (e < last && gone[e + 1]) e++;
+                if (e < last && Math.hypot(F[e + 1].x - F[i - 1].x, F[e + 1].y - F[i - 1].y) < hw) {
+                    for (let k = i; k <= e; k++) gone[k] = false;
+                }
+                i = e;
+            }
+            const clean = (pts, points) => {
+                const own = cuts.filter(c => touch(pts, c)).map(c => ({ points: c.points, width: c.width }));
+                const out = Object.assign({}, cmd, { points });
+                if (own.length) out.cuts = own; else delete out.cuts;
+                return out;
+            };
+            if (!gone.includes(true)) return [clean(F, cmd.points)];
+            const runs = []; let run = [];
+            F.forEach((p, i) => { if (!gone[i]) run.push(p); else { if (run.length) runs.push(run); run = []; } });
+            if (run.length) runs.push(run);
+            return runs.map(r => clean(r, r));
+        }
+        // 線の点と、線に付いた消した跡を、同じ動かし方で置き直す（from は動かす前の points と cuts）
+        function placeStroke(cmd, from, f, scale) {
+            cmd.points = from.points.map(f);
+            if (from.cuts) cmd.cuts = from.cuts.map(c => ({ width: c.width * (scale || 1), points: c.points.map(f) }));
         }
         function applyEraser(idx, eraserPts, radius) {
             const cmds = window.canvasDrawings[idx] || [];
@@ -198,13 +316,14 @@
                 window.canvasDrawings[idx] = cmds;
                 return;
             }
+            const cut = { points: simplifyPoints(eraserPts, 0.25), width: radius * 2 };
             const eb = pointsBBox(eraserPts, radius);
             const next = [];
             cmds.forEach(cmd => {
                 if (cmd.tool !== 'pen' || !cmd.points || !cmd.points.length) { next.push(cmd); return; }
                 const cb = pointsBBox(cmd.points, (parseFloat(cmd.width) || 1) / 2);
                 if (!bboxOverlap(cb, eb)) { next.push(cmd); return; }
-                next.push(...splitStrokeByEraser(cmd, eraserPts, radius));
+                next.push(...eraseFromStroke(cmd, cut));
             });
             window.canvasDrawings[idx] = next;
         }
@@ -264,6 +383,7 @@
                         if (distToSeg(loc.x, loc.y, cmd.points[j].x, cmd.points[j].y, cmd.points[j + 1].x, cmd.points[j + 1].y) <= thresh) { hit = true; break; }
                     }
                 }
+                if (hit && cmd.cuts && insideCuts(loc, cmd.cuts)) hit = false;   // 消した所を押しても掴まない
                 if (hit) return { svg, index: i };
             }
             return null;
@@ -383,14 +503,14 @@
             selectedStrokes.forEach(s => {
                 const idx = parseInt(s.svg.dataset.canvasIndex);
                 const cmd = (window.canvasDrawings[idx] || [])[s.index];
-                if (cmd && cmd.points) items.push({ svg: s.svg, cmd, orig: cmd.points.map(p => ({ ...p })) });
+                if (cmd && cmd.points) items.push({ svg: s.svg, cmd, orig: { points: cmd.points, cuts: cmd.cuts } });
             });
             return items.length ? items : null;
         }
         function applyStrokesDrag(items, dx, dy) {
             const svgs = new Set();
             items.forEach(it => {
-                it.cmd.points = it.orig.map(p => ({ x: p.x + dx, y: p.y + dy }));
+                placeStroke(it.cmd, it.orig, p => ({ x: p.x + dx, y: p.y + dy }));
                 svgs.add(it.svg);
             });
             svgs.forEach(svg => {
@@ -423,7 +543,7 @@
         function nudgeSelectedStroke(dx, dy) {
             const cmd = currentStrokeCmd();
             if (!cmd) return;
-            cmd.points = cmd.points.map(p => ({ x: p.x + dx, y: p.y + dy }));
+            placeStroke(cmd, cmd, p => ({ x: p.x + dx, y: p.y + dy }));
             reRenderStrokeSvg();
             clearTimeout(nudgeSaveTimer);
             nudgeSaveTimer = setTimeout(() => window.saveState(), 400);
@@ -439,7 +559,7 @@
                 dx = lastMouseWs.x - Math.min(...copy.points.map(p => p.x));
                 dy = lastMouseWs.y - Math.min(...copy.points.map(p => p.y));
             }
-            copy.points = copy.points.map(p => ({ x: p.x + dx, y: p.y + dy }));
+            placeStroke(copy, copy, p => ({ x: p.x + dx, y: p.y + dy }));
             window.canvasDrawings[idx].push(copy);
             const svg = selectedStroke.svg;
             selectedStroke = { svg, index: window.canvasDrawings[idx].length - 1 };
@@ -472,6 +592,25 @@
 
             const pts = cmd.points;
             if (!pts || pts.length === 0) return;
+
+            // 消した跡のある線は、別の面で線を描いて跡を抜いてから重ねる（下にある他の線まで抜かないように）
+            if (cmd.tool === 'pen' && cmd.cuts && cmd.cuts.length) {
+                const m = ctx.getTransform(), b = pointsBBox(pts, (parseFloat(cmd.width) || 1) / 2 + 1);
+                const x0 = Math.max(0, Math.floor(b.left * m.a + m.e)), y0 = Math.max(0, Math.floor(b.top * m.d + m.f));
+                const x1 = Math.min(ctx.canvas.width, Math.ceil(b.right * m.a + m.e)), y1 = Math.min(ctx.canvas.height, Math.ceil(b.bottom * m.d + m.f));
+                if (x1 <= x0 || y1 <= y0) return;
+                const cv = document.createElement('canvas'); cv.width = x1 - x0; cv.height = y1 - y0;
+                const c2 = cv.getContext('2d');
+                c2.setTransform(m.a, 0, 0, m.d, m.e - x0, m.f - y0);
+                executeCanvasCommand(c2, { ...cmd, cuts: null });
+                c2.globalCompositeOperation = 'destination-out';
+                c2.strokeStyle = '#000'; c2.lineCap = c2.lineJoin = 'round';
+                cmd.cuts.forEach(c => { c2.lineWidth = c.width; c2.stroke(new Path2D(cutPathD(c.points))); });
+                ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over';
+                ctx.drawImage(cv, x0, y0); ctx.restore();
+                cv.width = 0;
+                return;
+            }
 
             ctx.beginPath();
             ctx.lineWidth = cmd.width;
