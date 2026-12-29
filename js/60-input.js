@@ -137,14 +137,16 @@
         // 学習モードで指が黒塗りを少し外れても拾う（12-15 ラヤンさん「細いやつの当たり判定が厳しい」）。
         // 押した点のまわりを近い順に調べ、画面で 18px 以内に黒塗りがあればそれをめくる。
         // 点で調べるので、回した黒塗りや手描きの黒塗りも見た目の形どおりに拾える
+        let focusTapPoint = null;   // めくる黒塗りを拾った点（少し外れて押した時は、拾えた所の点）
         function nearMaskAt(x, y) {
             if (window.isMasksHidden) return null;
             for (const r of [6, 12, 18]) {
                 for (let i = 0; i < 12; i++) {
                     const a = i * Math.PI / 6;
-                    const el = document.elementFromPoint(x + r * Math.cos(a), y + r * Math.sin(a));
+                    const px = x + r * Math.cos(a), py = y + r * Math.sin(a);
+                    const el = document.elementFromPoint(px, py);
                     const m = el && el.closest && el.closest('#workspace .mask');
-                    if (m) return m;
+                    if (m) { focusTapPoint = { x: px, y: py }; return m; }
                 }
             }
             return null;
@@ -159,8 +161,8 @@
             focusTapMask = null; focusTapStart = null;
             // 動かさずに離した＝タップ。暗記マーカーの上ならめくる
             if (m && m.isConnected && moved <= TAP_SLOP && !window.isMasksHidden) {
-                // 結合したマーカーは仲間ごとめくる
-                window.toggleRevealGroup(m);
+                // 結合したマーカーは仲間ごと、重なっているマーカーは下の分もまとめてめくる
+                window.toggleRevealGroup(m, focusTapPoint.x, focusTapPoint.y);
                 if (window.maskFlag) window.maskFlag.afterTapReveal(m);
             } else if (!m && blank && moved <= TAP_SLOP) {
                 // 黒塗りの外をタップしたら、めくってある黒塗りを全部伏せ直す（12-15 ラヤンさん）。
@@ -176,6 +178,7 @@
             // 学習モード：編集はしない。指なら「暗記マーカーをタップでめくる」「1本指でスクロール」
             if (document.body.classList.contains('focus-mode')) {
                 if (e.pointerType !== 'mouse') {
+                    focusTapPoint = { x: e.clientX, y: e.clientY };
                     focusTapMask = (e.target.closest ? e.target.closest('.mask') : null) || nearMaskAt(e.clientX, e.clientY);
                     // 紙や余白を押した時だけ「黒塗りの外のタップ」に数える（ボタンなどは除く）
                     const blank = !focusTapMask && !(e.target.closest && e.target.closest('button, a, input, select, textarea, .floating-ui, #floating-tools-container'));

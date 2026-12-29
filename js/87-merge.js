@@ -97,20 +97,41 @@
     const orig = window.updateMultiSelBox;
     window.updateMultiSelBox = function() { orig(); refresh(); };
 
-    // マウスを乗せてめくる時も、仲間を一緒にめくる
-    workspace.addEventListener('mouseover', (e) => {
-        const m = e.target.closest && e.target.closest('.mask[data-group]');
-        if (m) members(m.dataset.group).forEach(x => x.classList.add('grp-hover'));
-    });
-    workspace.addEventListener('mouseout', (e) => {
-        const m = e.target.closest && e.target.closest('.mask[data-group]');
-        if (!m) return;
-        if (e.relatedTarget && m.contains(e.relatedTarget)) return;
-        members(m.dataset.group).forEach(x => x.classList.remove('grp-hover'));
-    });
-    // 指でめくる時（60-input.js）に使う
-    window.toggleRevealGroup = function(m) {
-        const on = !m.classList.contains('revealed');
-        window.groupOf(m).forEach(x => x.classList.toggle('revealed', on));
+    // 画面のその点にある黒塗りを、重なりの上から順に全部返す（結合した仲間も入れる）。
+    // 上の1枚だけめくると、下の黒が残って答えが見えない（12-29 ラヤンさん）。
+    // なぞった黒塗りは、箱でなく線の上に点がある時だけ数える。1枚も無ければ、押された物（top）をめくる
+    window.maskStackAt = function(x, y, top) {
+        const out = new Set();
+        document.elementsFromPoint(x, y).forEach(el => {
+            const m = el.closest && el.closest('#workspace .mask');
+            if (!m || (m.classList.contains('mask-freehand-wrapper') && !el.classList.contains('fh-stroke'))) return;
+            window.groupOf(m).forEach(g => out.add(g));
+        });
+        return out.size || !top ? [...out] : window.groupOf(top);
+    };
+
+    // マウスを乗せてめくる時も、仲間を一緒にめくる。学習モードでは、下に重なっている黒塗りも一緒にめくる
+    let hovered = [];
+    function setHovered(next) {
+        hovered.forEach(x => { if (!next.includes(x)) x.classList.remove('grp-hover'); });
+        next.forEach(x => x.classList.add('grp-hover'));
+        hovered = next;
+    }
+    function hoverAt(e) {
+        if (e.pointerType && e.pointerType !== 'mouse') return;
+        const m = e.target.closest && e.target.closest('.mask');
+        if (!m) { if (hovered.length) setHovered([]); return; }
+        if (document.body.classList.contains('focus-mode')) setHovered(window.maskStackAt(e.clientX, e.clientY, m));
+        else setHovered(m.dataset.group ? members(m.dataset.group) : []);
+    }
+    workspace.addEventListener('mouseover', hoverAt);
+    // 重なりの境目は、いちばん上の黒塗りから出ないまま通り過ぎるので、動くたびに見る
+    workspace.addEventListener('pointermove', (e) => { if (document.body.classList.contains('focus-mode')) hoverAt(e); });
+    workspace.addEventListener('mouseleave', () => setHovered([]));
+    // 指でめくる時（60-input.js）に使う。1枚でも伏せてあれば全部めくり、全部めくれていれば全部伏せる
+    window.toggleRevealGroup = function(m, x, y) {
+        const all = x === undefined ? window.groupOf(m) : window.maskStackAt(x, y, m);
+        const on = all.some(k => !k.classList.contains('revealed'));
+        all.forEach(k => k.classList.toggle('revealed', on));
     };
 })();
