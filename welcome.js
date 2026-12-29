@@ -6,7 +6,7 @@
   const phone=()=>document.documentElement.classList.contains('phone-desktop')||innerWidth<=600, scr=()=>d.querySelector(phone()?'.wl-ph':'.wl-pc');
   let T=[],on=false,own=false,shown=null;
   const at=(ms,f)=>T.push(setTimeout(f,ms)), clear=()=>{T.forEach(clearTimeout);T=[]};
-  const load=()=>{const s=scr();if(s!==shown){shown=s;s.querySelectorAll('img[data-src]').forEach(i=>{i.src=dark.matches&&i.dataset.dark||i.dataset.src;i.removeAttribute('data-src')})}return Promise.all([...s.querySelectorAll('img')].map(i=>i.decode().catch(()=>{})))};
+  const load=()=>{const s=scr();if(s!==shown){shown=s;s.querySelectorAll('img[data-src]').forEach(i=>{i.src=(window.ankiTheme?ankiTheme.isDark():dark.matches)&&i.dataset.dark||i.dataset.src;i.removeAttribute('data-src')})}return Promise.all([...s.querySelectorAll('img')].map(i=>i.decode().catch(()=>{})))};
   // カーソルは縦の1本の線の上だけを、上から下へ短く動く（12-27 ラヤンさん「シュシュってもっとシンプルに」）。横の位置は4つの黒塗りが全部かかる所
   const go=(m,x,fy,ms)=>{const a=d.getBoundingClientRect(),r=m.getBoundingClientRect();cur.style.transitionDuration=ms+'ms,150ms';cur.style.transform=`translate(${x}px,${r.top-a.top+r.height*fy}px)`};
   const close=()=>d.querySelectorAll('.wl-m.open').forEach(m=>m.classList.remove('open'));

@@ -65,6 +65,7 @@
 
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="look.css">
+    <script src="theme.js"></script>
 </head>
 <body>
 
@@ -174,6 +175,11 @@
                     </ul>
                 </div>
 
+                <!-- ライトモードとダークモードの切り替え（theme.js・12-29） -->
+                <button class="btn btn-icon btn-ghost wide-only" id="btn-theme" title="ダークモードにする" aria-label="ダークモードにする">
+                    <span class="material-symbols-outlined">dark_mode</span>
+                </button>
+
                 <!-- 問い合わせの入口。印だけを置き、文字は添えない（帯が長くなるため）。 -->
                 <button class="btn btn-icon btn-ghost wide-only" id="btn-feedback" title="問い合わせ" aria-label="問い合わせ">
                     <span class="material-symbols-outlined">chat_bubble</span>
@@ -206,6 +212,7 @@
                         <li data-proxy="btn-save-kind-pdf"><span class="material-symbols-outlined">picture_as_pdf</span><span class="menu-text"><span class="menu-name">PDF（編集用）</span><small data-pc="編集内容はこのサイトでのみ表示・編集できます" data-drive="ドライブに保存。編集内容はこのサイトでのみ表示・編集できます">編集内容はこのサイトでのみ表示・編集できます</small></span></li>
                         <li data-proxy="btn-save-kind-export"><span class="material-symbols-outlined">image</span><span class="menu-text"><span class="menu-name">PDF／画像</span><small data-pc="マスクやテキストなども含めて、どのPDFアプリでも表示できます" data-drive="ドライブに保存。どのPDFアプリでも表示できます">マスクやテキストなども含めて、どのPDFアプリでも表示できます</small></span></li>
                         <li class="menu-sep"></li>
+                        <li data-proxy="btn-theme" id="menu-theme"><span class="material-symbols-outlined">dark_mode</span> <span>ダークモードにする</span></li>
                         <li data-proxy="btn-feedback"><span class="material-symbols-outlined">chat_bubble</span> 問い合わせ</li>
                         <li class="menu-link"><a href="/guide/" target="_blank" rel="noopener"><span class="material-symbols-outlined">help</span> 使い方</a></li>
                     </ul>
