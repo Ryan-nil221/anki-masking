@@ -170,8 +170,21 @@
             pdfSidebar.style.display = isSidebarOpen ? 'flex' : 'none';
         });
 
+        // 遠いページの絵と文字を捨てる。次に近づいた時に描き直す
+        function releasePdfPage(div) {
+            if (!div._far || div.dataset.rendered !== "true" || div.dataset.rendering === "true") return;
+            const canvas = div.querySelector('canvas:not(.drawing-canvas)');
+            if (canvas) { canvas.width = 0; canvas.height = 0; }
+            const layer = div.querySelector('.textLayer');
+            if (layer) layer.textContent = '';
+            // 手描き（SVG）は軽いので残す。消すと描き直しの手間だけ増える
+            div.dataset.rendered = "false";
+        }
+
         async function renderPdfPageAsync(pageDiv, targetZoom = 1.0) {
             pageDiv.dataset.rendering = "true";
+            let off = null;
+            const askedFar = !!pageDiv._far;   // 探す機能が、飛ぶ前に遠いページを描かせた
             const pageNum = parseInt(pageDiv.dataset.page);
             try {
                 const page = await window.currentPdfDoc.getPage(pageNum);
@@ -203,7 +216,7 @@
                 pageDiv._renderSeq = seq;
 
                 const canvas = pageDiv.querySelector('canvas:not(.drawing-canvas)');
-                const off = document.createElement('canvas');
+                off = document.createElement('canvas');
                 off.width = viewport.width * dynamicScale;
                 off.height = viewport.height * dynamicScale;
 
@@ -235,7 +248,6 @@
                 canvas.width = off.width;
                 canvas.height = off.height;
                 canvas.getContext('2d', ctxOpt).drawImage(off, 0, 0);
-                off.width = 0; off.height = 0;
 
                 textLayerDiv.style.width = viewport.width + 'px';
                 textLayerDiv.style.height = viewport.height + 'px';
@@ -256,6 +268,11 @@
                 pageDiv.dataset.rendered = "false";
             } finally {
                 pageDiv.dataset.rendering = "false";
+                if (off) { off.width = 0; off.height = 0; }   // 裏の絵をすぐ手放す
+                // 描いている間に遠ざかったページは、見張りがもう知らせてこない。ここで捨てないと、
+                // 速く送った時に通り過ぎた全ページの絵が残り、メモリが足りなくなって読み直される（12-29 利用者の声）。
+                // 探す機能は遠いページを描いてから飛ぶので、その分だけ少し待ってから捨てる
+                if (pageDiv._far) setTimeout(() => releasePdfPage(pageDiv), askedFar ? 3000 : 0);
             }
         }
 
@@ -367,14 +384,11 @@
                                 // 遠いページは描かせない。白い紙だけでも、ページの多い資料では指の拡大縮小のたびに
                                 // 全ページを描き直すことになり、iPhone で重い（12-27 ラヤンさん）。大きさと場所はそのまま残る
                                 div.style.visibility = entry.isIntersecting ? '' : 'hidden';
+                                div._far = !entry.isIntersecting;
                                 if (entry.isIntersecting) return;
-                                if (div.dataset.rendered !== "true" || div.dataset.rendering === "true") return;
-                                const canvas = div.querySelector('canvas:not(.drawing-canvas)');
-                                if (canvas) { canvas.width = 0; canvas.height = 0; }
-                                const layer = div.querySelector('.textLayer');
-                                if (layer) layer.textContent = '';
-                                // 手描き（SVG）は軽いので残す。消すと描き直しの手間だけ増える
-                                div.dataset.rendered = "false";
+                                // 描いている途中の分は、描き終わった所（renderPdfPageAsync）で捨てる。途中でやめさせると、
+                                // 戻った時に読み直しが重なってかえって遅くなる（12-29 に測った）
+                                releasePdfPage(div);
                             });
                         }, { root: workspaceContainer, rootMargin: '2400px 0px' });
 

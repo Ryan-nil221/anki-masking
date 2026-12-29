@@ -1113,7 +1113,7 @@
                 for (const i of [currentP, currentP + 1, currentP - 1]) {
                     if (seq !== zoomRedrawSeq) return;
                     const pDiv = document.getElementById(`pdf-page-${i}`);
-                    if (pDiv) await renderPdfPageAsync(pDiv, zoomLevel);
+                    if (pDiv && !pDiv._far) await renderPdfPageAsync(pDiv, zoomLevel);   // 遠いページは近づいた時に描く
                 }
             }, 200);   // 裏で描いてから差し替えるので、待ちを詰めても白く抜けない（10-11）
         }
